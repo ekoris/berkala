@@ -52,6 +52,7 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
+  overflow-x: clip;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -318,7 +319,7 @@ select {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + 16px);
+  padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + 28px);
 }
 
 .topbar {
@@ -379,13 +380,17 @@ select {
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 30;
+  width: 100%;
+  z-index: 40;
+  transform: translate3d(0, 0, 0);
+  -webkit-transform: translate3d(0, 0, 0);
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   height: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--surface);
   border-top: 1px solid var(--border);
+  box-shadow: 0 -2px 10px rgba(28, 36, 32, 0.06);
 }
 
 .bottom-nav-item {
@@ -395,16 +400,19 @@ select {
   justify-content: center;
   gap: 4px;
   border: none;
+  border-top: 2px solid transparent;
   background: transparent;
   color: var(--muted);
   font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
+  touch-action: manipulation;
   min-height: 44px;
 }
 
 .bottom-nav-item.active {
   color: var(--primary);
+  border-top-color: var(--primary);
 }
 
 .nav-svg {

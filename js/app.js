@@ -187,9 +187,18 @@
 
   function registerServiceWorker() {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {
-        // Abaikan jika browser memblokir SW di mode tertentu
+      let reloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (reloading) return;
+        reloading = true;
+        window.location.reload();
       });
+
+      navigator.serviceWorker
+        .register('./sw.js', { updateViaCache: 'none' })
+        .catch(() => {
+          // Abaikan jika browser memblokir SW di mode tertentu
+        });
     }
   }
 
