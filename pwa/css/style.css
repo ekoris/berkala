@@ -1250,7 +1250,7 @@ select {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 12px;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
 }
 
 .modal {
@@ -1270,12 +1270,24 @@ select {
   max-width: 720px;
 }
 
+#modal-confirm {
+  max-width: 380px;
+  margin: auto;
+}
+
+#confirm-message {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
 .modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 20px;
+  padding: 14px 18px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -1297,16 +1309,21 @@ select {
 }
 
 .modal-body {
-  padding: 20px;
+  padding: 18px;
   overflow-y: auto;
 }
 
 .modal-footer {
-  display: flex;
-  justify-content: flex-end;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
-  flex-wrap: wrap;
   padding-top: 12px;
+}
+
+.modal > .modal-footer {
+  padding: 14px 18px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
 }
 
 /* Upload Dropzone */
@@ -1647,6 +1664,11 @@ select {
 
   .modal-backdrop {
     align-items: center;
+  }
+
+  .modal-footer {
+    display: flex;
+    justify-content: flex-end;
   }
 
   .toast-container {
