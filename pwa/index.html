@@ -165,13 +165,18 @@
               <input id="files-search-input" type="search" placeholder="Cari berkas atau folder di BerKala..." aria-label="Cari berkas atau folder">
               <button id="files-search-clear" type="button" class="search-clear" aria-label="Hapus pencarian" hidden>Batal</button>
             </div>
-            <div class="toolbar-actions">
+            <div id="files-toolbar-actions" class="toolbar-actions" hidden>
               <button id="btn-new-folder" type="button" class="btn btn-secondary">Folder Baru</button>
               <button id="btn-upload-file" type="button" class="btn btn-primary">Upload Berkas</button>
             </div>
           </div>
 
-          <nav id="files-breadcrumbs" class="breadcrumbs" aria-label="Lokasi folder"></nav>
+          <div id="category-back-bar" class="category-back-bar" hidden>
+            <button id="btn-back-parent" type="button" class="btn btn-secondary btn-sm">Kembali</button>
+            <h2 id="current-folder-heading" class="current-folder-heading"></h2>
+          </div>
+
+          <nav id="files-breadcrumbs" class="breadcrumbs" aria-label="Lokasi folder" hidden></nav>
 
           <!-- State Loading / Error / Empty -->
           <div id="files-loading" class="state-box" hidden>
@@ -192,6 +197,11 @@
 
           <!-- Konten Folder & Berkas -->
           <div id="files-content" hidden>
+            <div id="categories-section" class="drive-section" hidden>
+              <h2 class="section-heading">Kategori Keluarga</h2>
+              <div id="categories-grid" class="categories-grid"></div>
+            </div>
+
             <div id="folders-section" class="drive-section" hidden>
               <h2 class="section-heading">Folder</h2>
               <div id="folders-grid" class="folders-grid"></div>
@@ -577,6 +587,17 @@
           <button id="btn-submit-member" type="submit" class="btn btn-primary">Simpan</button>
         </div>
       </form>
+    </div>
+
+    <!-- Modal: Menu Aksi Item (Mobile Bottom Sheet) -->
+    <div id="modal-item-actions" class="modal" role="dialog" aria-modal="true" aria-labelledby="item-actions-title" hidden>
+      <div class="modal-header">
+        <h2 id="item-actions-title" class="modal-title">Pilihan</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <div id="item-actions-list" class="action-sheet-list"></div>
+      </div>
     </div>
 
     <!-- Modal: Konfirmasi Hapus -->

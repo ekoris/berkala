@@ -19,12 +19,7 @@ var PROP_KEYS = {
 
 var DEFAULT_INITIAL_PASSCODE = 'berkala2026';
 
-var STARTER_FOLDERS = [
-  'Dokumen Identitas',
-  'Keuangan & Pajak',
-  'Kesehatan',
-  'Rumah & Aset'
-];
+var STARTER_FOLDERS = ['Ayah', 'Mama', 'Kala'];
 
 var STARTER_LABELS = [
   { name: 'Penting', color: '#B8502D' },

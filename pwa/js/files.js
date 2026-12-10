@@ -1,5 +1,5 @@
 /**
- * BerKala - Pengelola Berkas & Folder Google Drive
+ * BerKala - Pengelola Berkas, Kategori Keluarga & Folder Google Drive
  */
 (function (window) {
   const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
@@ -7,6 +7,8 @@
   const state = {
     currentFolderId: '',
     currentFolderName: 'BerKala',
+    isRoot: true,
+    parentFolderId: '',
     breadcrumbs: [],
     folders: [],
     files: [],
@@ -49,6 +51,30 @@
     return 'DOC';
   }
 
+  function createMenuDotsSvg() {
+    return '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+  }
+
+  function openItemActions(title, actions) {
+    document.getElementById('item-actions-title').textContent = title;
+    const list = document.getElementById('item-actions-list');
+    list.innerHTML = '';
+
+    actions.forEach((act) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = act.danger ? 'action-sheet-btn danger' : 'action-sheet-btn';
+      btn.textContent = act.label;
+      btn.addEventListener('click', () => {
+        window.BerKalaApp.closeModal();
+        act.onClick();
+      });
+      list.appendChild(btn);
+    });
+
+    window.BerKalaApp.openModal('modal-item-actions');
+  }
+
   function showState(mode, message) {
     document.getElementById('files-loading').hidden = mode !== 'loading';
     document.getElementById('files-error').hidden = mode !== 'error';
@@ -68,6 +94,7 @@
     nav.innerHTML = '';
 
     if (state.searchQuery) {
+      nav.hidden = false;
       const label = document.createElement('span');
       label.className = 'crumb-btn current';
       label.textContent = 'Hasil pencarian: "' + state.searchQuery + '"';
@@ -75,6 +102,12 @@
       return;
     }
 
+    if (state.isRoot) {
+      nav.hidden = true;
+      return;
+    }
+
+    nav.hidden = false;
     state.breadcrumbs.forEach((crumb, idx) => {
       if (idx > 0) {
         const sep = document.createElement('span');
@@ -95,29 +128,75 @@
     });
   }
 
-  function renderDriveItems() {
-    renderBreadcrumbs();
+  function formatCategoryCount(folder) {
+    const fc = Number(folder.folderCount || 0);
+    const fl = Number(folder.fileCount || 0);
+    if (fc === 0 && fl === 0) return 'Kosong';
+    const parts = [];
+    if (fc > 0) parts.push(fc + ' folder');
+    if (fl > 0) parts.push(fl + ' berkas');
+    return parts.join(', ');
+  }
 
-    const foldersSection = document.getElementById('folders-section');
-    const filesSection = document.getElementById('drive-files-section');
+  function renderCategoriesGrid() {
+    const grid = document.getElementById('categories-grid');
+    grid.innerHTML = '';
+
+    state.folders.forEach((cat) => {
+      const tile = document.createElement('div');
+      tile.className = 'category-tile';
+
+      const mainBtn = document.createElement('button');
+      mainBtn.type = 'button';
+      mainBtn.className = 'category-tile-btn';
+      mainBtn.addEventListener('click', () => loadFolder(cat.id));
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'category-tile-name';
+      nameEl.textContent = cat.name;
+
+      const countEl = document.createElement('span');
+      countEl.className = 'category-tile-count';
+      countEl.textContent = formatCategoryCount(cat);
+
+      mainBtn.append(nameEl, countEl);
+
+      const menuBtn = document.createElement('button');
+      menuBtn.type = 'button';
+      menuBtn.className = 'tile-menu-btn';
+      menuBtn.setAttribute('aria-label', 'Opsi kategori ' + cat.name);
+      menuBtn.innerHTML = createMenuDotsSvg();
+      menuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openItemActions('Kategori: ' + cat.name, [
+          { label: 'Buka Kategori', onClick: () => loadFolder(cat.id) },
+          { label: 'Ubah Nama Kategori', onClick: () => openFolderModal('rename', cat, true) },
+          {
+            label: 'Hapus Kategori',
+            danger: true,
+            onClick: () => confirmDeleteFolder(cat, true)
+          }
+        ]);
+      });
+
+      tile.append(mainBtn, menuBtn);
+      grid.appendChild(tile);
+    });
+
+    // Tile "+ Tambah Kategori"
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'category-tile-add';
+    addBtn.innerHTML =
+      '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>' +
+      '<span>Tambah Kategori</span>';
+    addBtn.addEventListener('click', () => openFolderModal('create', null, true));
+    grid.appendChild(addBtn);
+  }
+
+  function renderSubfoldersGrid() {
     const foldersGrid = document.getElementById('folders-grid');
-    const filesList = document.getElementById('files-list');
-
     foldersGrid.innerHTML = '';
-    filesList.innerHTML = '';
-
-    if (state.folders.length === 0 && state.files.length === 0) {
-      showState(
-        'empty',
-        state.searchQuery
-          ? 'Tidak ada folder atau berkas yang cocok dengan pencarian Anda.'
-          : 'Folder ini masih kosong. Upload dokumen penting atau buat folder baru.'
-      );
-      return;
-    }
-
-    foldersSection.hidden = state.folders.length === 0;
-    filesSection.hidden = state.files.length === 0;
 
     state.folders.forEach((folder) => {
       const card = document.createElement('div');
@@ -151,31 +230,28 @@
         loadFolder(folder.id);
       });
 
-      const actions = document.createElement('div');
-      actions.className = 'item-actions';
+      const menuBtn = document.createElement('button');
+      menuBtn.type = 'button';
+      menuBtn.className = 'icon-btn';
+      menuBtn.setAttribute('aria-label', 'Opsi folder ' + folder.name);
+      menuBtn.innerHTML = createMenuDotsSvg();
+      menuBtn.addEventListener('click', () => {
+        openItemActions('Folder: ' + folder.name, [
+          { label: 'Buka Folder', onClick: () => loadFolder(folder.id) },
+          { label: 'Ubah Nama', onClick: () => openFolderModal('rename', folder, false) },
+          { label: 'Pindah Folder', onClick: () => openMoveModal('folder', folder) },
+          { label: 'Hapus Folder', danger: true, onClick: () => confirmDeleteFolder(folder, false) }
+        ]);
+      });
 
-      const renameBtn = document.createElement('button');
-      renameBtn.type = 'button';
-      renameBtn.className = 'mini-action';
-      renameBtn.textContent = 'Ubah';
-      renameBtn.addEventListener('click', () => openFolderModal('rename', folder));
-
-      const moveBtn = document.createElement('button');
-      moveBtn.type = 'button';
-      moveBtn.className = 'mini-action';
-      moveBtn.textContent = 'Pindah';
-      moveBtn.addEventListener('click', () => openMoveModal('folder', folder));
-
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'mini-action danger';
-      delBtn.textContent = 'Hapus';
-      delBtn.addEventListener('click', () => confirmDeleteFolder(folder));
-
-      actions.append(renameBtn, moveBtn, delBtn);
-      card.append(openBtn, actions);
+      card.append(openBtn, menuBtn);
       foldersGrid.appendChild(card);
     });
+  }
+
+  function renderFilesList() {
+    const filesList = document.getElementById('files-list');
+    filesList.innerHTML = '';
 
     state.files.forEach((file) => {
       const row = document.createElement('div');
@@ -205,43 +281,71 @@
       metaWrap.append(nameBtn, sub);
       main.append(badge, metaWrap);
 
-      const actions = document.createElement('div');
-      actions.className = 'file-row-actions';
+      const menuBtn = document.createElement('button');
+      menuBtn.type = 'button';
+      menuBtn.className = 'icon-btn';
+      menuBtn.setAttribute('aria-label', 'Opsi berkas ' + file.name);
+      menuBtn.innerHTML = createMenuDotsSvg();
+      menuBtn.addEventListener('click', () => {
+        openItemActions(file.name, [
+          { label: 'Buka / Pratinjau', onClick: () => openPreviewModal(file) },
+          { label: 'Unduh Berkas', onClick: () => triggerDirectDownload(file) },
+          { label: 'Ubah Nama', onClick: () => openRenameFileModal(file) },
+          { label: 'Pindah Folder', onClick: () => openMoveModal('file', file) },
+          { label: 'Hapus Berkas', danger: true, onClick: () => confirmDeleteFile(file) }
+        ]);
+      });
 
-      const previewBtn = document.createElement('button');
-      previewBtn.type = 'button';
-      previewBtn.className = 'mini-action';
-      previewBtn.textContent = 'Buka';
-      previewBtn.addEventListener('click', () => openPreviewModal(file));
-
-      const downloadBtn = document.createElement('button');
-      downloadBtn.type = 'button';
-      downloadBtn.className = 'mini-action';
-      downloadBtn.textContent = 'Unduh';
-      downloadBtn.addEventListener('click', () => triggerDirectDownload(file));
-
-      const renameBtn = document.createElement('button');
-      renameBtn.type = 'button';
-      renameBtn.className = 'mini-action';
-      renameBtn.textContent = 'Ubah';
-      renameBtn.addEventListener('click', () => openRenameFileModal(file));
-
-      const moveBtn = document.createElement('button');
-      moveBtn.type = 'button';
-      moveBtn.className = 'mini-action';
-      moveBtn.textContent = 'Pindah';
-      moveBtn.addEventListener('click', () => openMoveModal('file', file));
-
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'mini-action danger';
-      delBtn.textContent = 'Hapus';
-      delBtn.addEventListener('click', () => confirmDeleteFile(file));
-
-      actions.append(previewBtn, downloadBtn, renameBtn, moveBtn, delBtn);
-      row.append(main, actions);
+      row.append(main, menuBtn);
       filesList.appendChild(row);
     });
+  }
+
+  function renderDriveItems() {
+    renderBreadcrumbs();
+
+    const showHomeCategories = state.isRoot && !state.searchQuery;
+    document.getElementById('files-toolbar-actions').hidden = showHomeCategories;
+    document.getElementById('category-back-bar').hidden = showHomeCategories || Boolean(state.searchQuery);
+    document.getElementById('current-folder-heading').textContent = state.currentFolderName || '';
+
+    const categoriesSection = document.getElementById('categories-section');
+    const foldersSection = document.getElementById('folders-section');
+    const filesSection = document.getElementById('drive-files-section');
+
+    if (showHomeCategories) {
+      categoriesSection.hidden = false;
+      foldersSection.hidden = true;
+      filesSection.hidden = state.files.length === 0;
+      renderCategoriesGrid();
+      if (state.files.length > 0) {
+        renderFilesList();
+      }
+      showState('content');
+      return;
+    }
+
+    categoriesSection.hidden = true;
+
+    if (state.folders.length === 0 && state.files.length === 0) {
+      showState(
+        'empty',
+        state.searchQuery
+          ? 'Tidak ada folder atau berkas yang cocok dengan pencarian Anda.'
+          : 'Kategori ini masih kosong. Upload dokumen penting atau buat folder baru.'
+      );
+      return;
+    }
+
+    foldersSection.hidden = state.folders.length === 0;
+    filesSection.hidden = state.files.length === 0;
+
+    if (state.folders.length > 0) {
+      renderSubfoldersGrid();
+    }
+    if (state.files.length > 0) {
+      renderFilesList();
+    }
 
     showState('content');
   }
@@ -254,7 +358,12 @@
       });
       state.currentFolderId = data.currentFolder.id;
       state.currentFolderName = data.currentFolder.name;
+      state.isRoot = Boolean(data.currentFolder.isRoot);
       state.breadcrumbs = data.breadcrumbs || [];
+      state.parentFolderId =
+        state.breadcrumbs.length >= 2
+          ? state.breadcrumbs[state.breadcrumbs.length - 2].id
+          : '';
       state.folders = data.folders || [];
       state.files = data.files || [];
       state.allFolders = data.allFolders || [];
@@ -363,15 +472,26 @@
     }
   }
 
-  /* ---- Folder Create / Rename ---- */
+  /* ---- Folder / Kategori Create & Rename ---- */
   let folderModalMode = 'create';
   let editingFolder = null;
+  let folderIsCategory = false;
 
-  function openFolderModal(mode, folder) {
+  function openFolderModal(mode, folder, isCategory) {
     folderModalMode = mode;
     editingFolder = folder || null;
-    document.getElementById('modal-folder-title').textContent =
-      mode === 'rename' ? 'Ubah Nama Folder' : 'Folder Baru';
+    folderIsCategory = Boolean(isCategory);
+
+    if (folderIsCategory) {
+      document.getElementById('modal-folder-title').textContent =
+        mode === 'rename' ? 'Ubah Nama Kategori' : 'Tambah Kategori';
+      document.getElementById('folder-name-input').placeholder = 'Contoh: Ayah, Mama, Kala';
+    } else {
+      document.getElementById('modal-folder-title').textContent =
+        mode === 'rename' ? 'Ubah Nama Folder' : 'Folder Baru';
+      document.getElementById('folder-name-input').placeholder = 'Contoh: Akta & Sertifikat';
+    }
+
     document.getElementById('folder-name-input').value =
       mode === 'rename' && folder ? folder.name : '';
     window.BerKalaApp.openModal('modal-folder');
@@ -391,18 +511,22 @@
           folderId: editingFolder.id,
           newName: name
         });
-        window.BerKalaApp.showToast('Nama folder diperbarui.');
+        window.BerKalaApp.showToast(
+          folderIsCategory ? 'Nama kategori diperbarui.' : 'Nama folder diperbarui.'
+        );
       } else {
         await window.BerKalaApi.callApi('createFolder', {
           parentId: state.currentFolderId,
           name: name
         });
-        window.BerKalaApp.showToast('Folder baru berhasil dibuat.');
+        window.BerKalaApp.showToast(
+          folderIsCategory ? 'Kategori baru ditambahkan.' : 'Folder baru berhasil dibuat.'
+        );
       }
       window.BerKalaApp.closeModal();
       await reloadCurrent();
     } catch (err) {
-      window.BerKalaApp.showToast(err.message || 'Gagal menyimpan folder.', true);
+      window.BerKalaApp.showToast(err.message || 'Gagal menyimpan.', true);
     } finally {
       btn.disabled = false;
     }
@@ -493,12 +617,15 @@
   }
 
   /* ---- Delete Folder / File ---- */
-  function confirmDeleteFolder(folder) {
+  function confirmDeleteFolder(folder, isCategory) {
+    const label = isCategory ? 'kategori' : 'folder';
     window.BerKalaApp.openConfirm(
-      'Hapus folder "' + folder.name + '" beserta isinya? Folder akan dipindahkan ke Trash Google Drive.',
+      'Hapus ' + label + ' "' + folder.name + '" beserta isinya? Item akan dipindahkan ke Trash Google Drive.',
       async () => {
         await window.BerKalaApi.callApi('deleteFolder', { folderId: folder.id });
-        window.BerKalaApp.showToast('Folder dipindahkan ke Trash Google Drive.');
+        window.BerKalaApp.showToast(
+          (isCategory ? 'Kategori' : 'Folder') + ' dipindahkan ke Trash Google Drive.'
+        );
         await reloadCurrent();
       }
     );
@@ -616,10 +743,13 @@
 
   function bindEvents() {
     document.getElementById('btn-files-retry').addEventListener('click', reloadCurrent);
+    document.getElementById('btn-back-parent').addEventListener('click', () => {
+      loadFolder(state.parentFolderId || '');
+    });
     document.getElementById('btn-upload-file').addEventListener('click', openUploadModal);
     document.getElementById('btn-empty-upload').addEventListener('click', openUploadModal);
-    document.getElementById('btn-new-folder').addEventListener('click', () => openFolderModal('create'));
-    document.getElementById('btn-empty-folder').addEventListener('click', () => openFolderModal('create'));
+    document.getElementById('btn-new-folder').addEventListener('click', () => openFolderModal('create', null, false));
+    document.getElementById('btn-empty-folder').addEventListener('click', () => openFolderModal('create', null, false));
 
     document.getElementById('form-upload').addEventListener('submit', submitUpload);
     document.getElementById('form-folder').addEventListener('submit', submitFolder);

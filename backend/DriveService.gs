@@ -171,6 +171,25 @@ function serializeFile_(file, parentId) {
   };
 }
 
+function countDirectChildren_(folder, sheetId) {
+  var folderCount = 0;
+  var fIter = folder.getFolders();
+  while (fIter.hasNext()) {
+    if (!fIter.next().isTrashed()) {
+      folderCount++;
+    }
+  }
+  var fileCount = 0;
+  var fileIter = folder.getFiles();
+  while (fileIter.hasNext()) {
+    var f = fileIter.next();
+    if (!f.isTrashed() && f.getId() !== sheetId) {
+      fileCount++;
+    }
+  }
+  return { folderCount: folderCount, fileCount: fileCount };
+}
+
 /**
  * Menampilkan isi folder tertentu (sub-folder, berkas, breadcrumb, dan daftar folder).
  * @param {string} folderId
@@ -181,12 +200,19 @@ function listFolderContents(folderId) {
   assertFolderInsideRoot_(targetFolder, ctx.rootId);
 
   var currentId = targetFolder.getId();
+  var isRoot = currentId === ctx.rootId;
   var folders = [];
   var folderIter = targetFolder.getFolders();
   while (folderIter.hasNext()) {
     var sub = folderIter.next();
     if (!sub.isTrashed()) {
-      folders.push(serializeFolder_(sub, currentId));
+      var item = serializeFolder_(sub, currentId);
+      if (isRoot) {
+        var counts = countDirectChildren_(sub, ctx.sheetId);
+        item.folderCount = counts.folderCount;
+        item.fileCount = counts.fileCount;
+      }
+      folders.push(item);
     }
   }
   folders.sort(function (a, b) {
