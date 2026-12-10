@@ -96,6 +96,15 @@
           </svg>
           <span>Catatan</span>
         </button>
+        <button type="button" class="nav-item" data-tab="family">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          <span>Keluarga</span>
+        </button>
         <button type="button" class="nav-item" data-tab="settings">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="12" cy="12" r="3"/>
@@ -231,6 +240,31 @@
           <div id="notes-grid" class="notes-grid" hidden></div>
         </section>
 
+        <!-- TAB 3: MANAJEMEN KELUARGA -->
+        <section id="view-family" class="tab-view" hidden>
+          <div class="family-toolbar">
+            <div>
+              <h2 class="card-heading">Anggota Keluarga BerKala</h2>
+              <p class="muted-note">Kelola akses, peran (Admin / Anggota), dan PIN masing-masing anggota keluarga.</p>
+            </div>
+            <button id="btn-new-member" type="button" class="btn btn-primary" hidden>Tambah Anggota</button>
+          </div>
+
+          <div id="family-loading" class="state-box" hidden>
+            <div class="spinner" aria-hidden="true"></div>
+            <p>Memuat daftar anggota keluarga...</p>
+          </div>
+          <div id="family-error" class="state-box state-error" hidden>
+            <p id="family-error-msg">Gagal memuat daftar anggota keluarga.</p>
+            <button id="btn-family-retry" type="button" class="btn btn-secondary">Coba Lagi</button>
+          </div>
+          <div id="family-empty" class="state-box" hidden>
+            <p>Belum ada anggota keluarga terdaftar.</p>
+          </div>
+
+          <div id="family-list" class="family-list" hidden></div>
+        </section>
+
         <!-- TAB 3: PENGATURAN & INSTALL PWA -->
         <section id="view-settings" class="tab-view" hidden>
           <div class="settings-stack">
@@ -278,10 +312,10 @@
               </div>
             </div>
 
-            <!-- Kartu Keamanan: Ubah PIN / Passcode -->
+            <!-- Kartu Keamanan: Ubah PIN Saya -->
             <div class="settings-card">
-              <h2 class="card-heading">Keamanan: Ubah PIN / Passcode Keluarga</h2>
-              <p class="card-desc">PIN bawaan awal adalah <code>berkala2026</code>. Segera ganti dengan PIN rahasia keluarga Anda.</p>
+              <h2 class="card-heading">Keamanan: Ubah PIN Saya</h2>
+              <p class="card-desc">Ubah PIN login milik akun Anda sendiri. Admin dapat mereset PIN anggota lain melalui tab Keluarga.</p>
               <form id="form-change-passcode" class="stack-form">
                 <div class="field">
                   <label for="current-passcode-input">PIN / Passcode Saat Ini</label>
@@ -331,6 +365,15 @@
           <line x1="8" y1="17" x2="13" y2="17"/>
         </svg>
         <span>Catatan</span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-tab="family">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+          <circle cx="9" cy="7" r="4"/>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+        </svg>
+        <span>Keluarga</span>
       </button>
       <button type="button" class="bottom-nav-item" data-tab="settings">
         <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -500,6 +543,42 @@
       </div>
     </div>
 
+    <!-- Modal: Tambah / Ubah Anggota Keluarga -->
+    <div id="modal-member" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-member-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-member-title" class="modal-title">Tambah Anggota Keluarga</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <form id="form-member" class="modal-body stack-form">
+        <div class="field">
+          <label for="member-name-input">Nama Anggota Keluarga</label>
+          <input id="member-name-input" type="text" required placeholder="Contoh: Ibu atau Budi">
+        </div>
+        <div class="field">
+          <label for="member-role-select">Peran</label>
+          <select id="member-role-select" required>
+            <option value="member">Anggota Keluarga</option>
+            <option value="admin">Admin Keluarga</option>
+          </select>
+        </div>
+        <div class="field">
+          <label id="member-pin-label" for="member-pin-input">PIN / Passcode (minimal 6 karakter)</label>
+          <input id="member-pin-input" type="password" placeholder="Minimal 6 karakter" autocomplete="new-password">
+        </div>
+        <div id="member-status-wrap" class="field" hidden>
+          <label for="member-status-select">Status Akun</label>
+          <select id="member-status-select">
+            <option value="active">Aktif</option>
+            <option value="inactive">Nonaktif</option>
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+          <button id="btn-submit-member" type="submit" class="btn btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+
     <!-- Modal: Konfirmasi Hapus -->
     <div id="modal-confirm" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title" hidden>
       <div class="modal-header">
@@ -524,6 +603,7 @@
   <script src="./js/auth.js"></script>
   <script src="./js/files.js"></script>
   <script src="./js/notes.js"></script>
+  <script src="./js/family.js"></script>
   <script src="./js/app.js"></script>
 </body>
 </html>

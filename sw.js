@@ -1,4 +1,4 @@
-const CACHE_NAME = 'berkala-shell-v1';
+const CACHE_NAME = 'berkala-shell-v2';
 
 const SHELL_ASSETS = [
   './',
@@ -10,6 +10,7 @@ const SHELL_ASSETS = [
   './js/auth.js',
   './js/files.js',
   './js/notes.js',
+  './js/family.js',
   './js/app.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
