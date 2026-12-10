@@ -1,17 +1,17 @@
-const CACHE_NAME = 'berkala-shell-v3';
+const CACHE_NAME = 'berkala-shell-v4';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './config.js',
-  './css/style.css',
-  './js/api.js',
-  './js/auth.js',
-  './js/files.js',
-  './js/notes.js',
-  './js/family.js',
-  './js/app.js',
+  './config.js?v=1.3.1',
+  './css/style.css?v=1.3.1',
+  './js/api.js?v=1.3.1',
+  './js/auth.js?v=1.3.1',
+  './js/files.js?v=1.3.1',
+  './js/notes.js?v=1.3.1',
+  './js/family.js?v=1.3.1',
+  './js/app.js?v=1.3.1',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'
@@ -56,8 +56,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  const isHtmlNav =
+    req.mode === 'navigate' ||
+    (req.headers.get('accept') || '').includes('text/html');
+
+  const networkFetch = isHtmlNav
+    ? fetch(req, { cache: 'no-cache' })
+    : fetch(req);
+
   event.respondWith(
-    fetch(req)
+    networkFetch
       .then((networkRes) => {
         if (networkRes && networkRes.status === 200) {
           const cloned = networkRes.clone();
