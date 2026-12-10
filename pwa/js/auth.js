@@ -23,6 +23,9 @@
   function clearSession() {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    localStorage.removeItem('berkala_drive_cache_v1');
+    localStorage.removeItem('berkala_notes_cache_v1');
+    localStorage.removeItem('berkala_family_cache_v1');
   }
 
   function handleAuthExpired(message) {

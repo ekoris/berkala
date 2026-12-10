@@ -18,7 +18,7 @@ function doGet() {
   return jsonResponse_({
     ok: true,
     app: 'BerKala',
-    version: '1.4.0',
+    version: '1.5.0',
     configured: configured
   });
 }
@@ -76,6 +76,9 @@ function doPost(e) {
       // Drive - Folder & Berkas
       case 'listFolder':
         data = listFolderContents(payload.folderId || '');
+        break;
+      case 'listAllFolders':
+        data = listAllFolders();
         break;
       case 'searchDrive':
         data = searchDrive(payload.query || '', payload.tag || '');

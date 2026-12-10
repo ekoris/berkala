@@ -3,6 +3,43 @@
  */
 
 var MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
+var DRIVE_CACHE_VER_KEY = 'DRIVE_CACHE_VER';
+
+function getDriveCacheVer_() {
+  return PropertiesService.getScriptProperties().getProperty(DRIVE_CACHE_VER_KEY) || '1';
+}
+
+function bumpDriveCacheVer_() {
+  var props = PropertiesService.getScriptProperties();
+  var next = String(Number(props.getProperty(DRIVE_CACHE_VER_KEY) || '1') + 1);
+  props.setProperty(DRIVE_CACHE_VER_KEY, next);
+  return next;
+}
+
+function getCachedTags_(ctx) {
+  var ver = getDriveCacheVer_();
+  var cache = CacheService.getScriptCache();
+  var key = 'berkala_tags_v' + ver;
+  var raw = cache.get(key);
+  if (raw) {
+    try {
+      return JSON.parse(raw);
+    } catch (err) {
+      // Abaikan cache korup
+    }
+  }
+  var tagSeen = {};
+  var tags = [];
+  collectAllTagsInTree_(ctx.rootFolder, ctx.sheetId, tagSeen, tags);
+  tags.sort(function (a, b) {
+    return a.localeCompare(b);
+  });
+  var json = JSON.stringify(tags);
+  if (json.length <= 95000) {
+    cache.put(key, json, 300);
+  }
+  return tags;
+}
 
 /**
  * Memastikan konfigurasi root folder dan sheet ID tersedia.
@@ -252,11 +289,22 @@ function countDirectChildren_(folder, sheetId) {
 }
 
 /**
- * Menampilkan isi folder tertentu (sub-folder, berkas, breadcrumb, dan daftar folder).
+ * Menampilkan isi folder tertentu (sub-folder, berkas, breadcrumb) dengan CacheService.
  * @param {string} folderId
  */
 function listFolderContents(folderId) {
   var ctx = getDriveContext_();
+  var cacheKey = 'berkala_folder_v' + getDriveCacheVer_() + '_' + (folderId || 'root');
+  var cache = CacheService.getScriptCache();
+  var cachedRaw = cache.get(cacheKey);
+  if (cachedRaw) {
+    try {
+      return JSON.parse(cachedRaw);
+    } catch (err) {
+      // Abaikan cache korup
+    }
+  }
+
   var targetFolder = folderId ? DriveApp.getFolderById(folderId) : ctx.rootFolder;
   assertFolderInsideRoot_(targetFolder, ctx.rootId);
 
@@ -303,13 +351,14 @@ function listFolderContents(folderId) {
   });
 
   if (isRoot) {
-    collectAllTagsInTree_(ctx.rootFolder, ctx.sheetId, tagSeen, availableTags);
+    availableTags = getCachedTags_(ctx);
+  } else {
+    availableTags.sort(function (a, b) {
+      return a.localeCompare(b);
+    });
   }
-  availableTags.sort(function (a, b) {
-    return a.localeCompare(b);
-  });
 
-  return {
+  var result = {
     currentFolder: {
       id: currentId,
       name: currentId === ctx.rootId ? 'BerKala' : targetFolder.getName(),
@@ -318,9 +367,39 @@ function listFolderContents(folderId) {
     breadcrumbs: buildBreadcrumbs_(targetFolder, ctx.rootId),
     folders: folders,
     files: files,
-    availableTags: availableTags,
-    allFolders: collectAllFolders_(ctx.rootFolder)
+    availableTags: availableTags
   };
+
+  var serializedResult = JSON.stringify(result);
+  if (serializedResult.length <= 95000) {
+    cache.put(cacheKey, serializedResult, 180);
+  }
+
+  return result;
+}
+
+/**
+ * Mengambil daftar seluruh folder untuk picker "Pindah ke Folder" (lazy-loaded).
+ */
+function listAllFolders() {
+  var ctx = getDriveContext_();
+  var cacheKey = 'berkala_allfolders_v' + getDriveCacheVer_();
+  var cache = CacheService.getScriptCache();
+  var cachedRaw = cache.get(cacheKey);
+  if (cachedRaw) {
+    try {
+      return JSON.parse(cachedRaw);
+    } catch (err) {
+      // Abaikan cache korup
+    }
+  }
+
+  var result = { allFolders: collectAllFolders_(ctx.rootFolder) };
+  var json = JSON.stringify(result);
+  if (json.length <= 95000) {
+    cache.put(cacheKey, json, 300);
+  }
+  return result;
 }
 
 /**
@@ -423,6 +502,7 @@ function createFolder(parentId, name) {
   assertFolderInsideRoot_(parentFolder, ctx.rootId);
 
   var created = parentFolder.createFolder(cleanName);
+  bumpDriveCacheVer_();
   return serializeFolder_(created, parentFolder.getId());
 }
 
@@ -439,6 +519,7 @@ function renameFolder(folderId, newName) {
   var folder = DriveApp.getFolderById(folderId);
   assertFolderInsideRoot_(folder, ctx.rootId);
   folder.setName(cleanName);
+  bumpDriveCacheVer_();
   return serializeFolder_(folder, '');
 }
 
@@ -475,6 +556,7 @@ function moveFolder(folderId, targetParentId) {
   }
 
   folder.moveTo(targetParent);
+  bumpDriveCacheVer_();
   return serializeFolder_(folder, targetParent.getId());
 }
 
@@ -487,6 +569,7 @@ function deleteFolder(folderId) {
   var folder = DriveApp.getFolderById(folderId);
   assertFolderInsideRoot_(folder, ctx.rootId);
   folder.setTrashed(true);
+  bumpDriveCacheVer_();
   return { id: folderId, trashed: true };
 }
 
@@ -514,6 +597,7 @@ function uploadFile(folderId, name, mimeType, base64Data, tags) {
   if (normalizedTags.length > 0) {
     writeFileTags_(createdFile, normalizedTags);
   }
+  bumpDriveCacheVer_();
   return serializeFile_(createdFile, parentFolder.getId());
 }
 
@@ -522,6 +606,7 @@ function updateFileTags(fileId, tags) {
   var file = DriveApp.getFileById(fileId);
   assertFileInsideRoot_(file, ctx.rootId, ctx.sheetId);
   writeFileTags_(file, tags);
+  bumpDriveCacheVer_();
   return serializeFile_(file, '');
 }
 
@@ -535,6 +620,7 @@ function renameFile(fileId, newName) {
   var file = DriveApp.getFileById(fileId);
   assertFileInsideRoot_(file, ctx.rootId, ctx.sheetId);
   file.setName(cleanName);
+  bumpDriveCacheVer_();
   return serializeFile_(file, '');
 }
 
@@ -547,6 +633,7 @@ function moveFile(fileId, targetFolderId) {
   assertFolderInsideRoot_(targetFolder, ctx.rootId);
 
   file.moveTo(targetFolder);
+  bumpDriveCacheVer_();
   return serializeFile_(file, targetFolder.getId());
 }
 
@@ -555,6 +642,7 @@ function deleteFile(fileId) {
   var file = DriveApp.getFileById(fileId);
   assertFileInsideRoot_(file, ctx.rootId, ctx.sheetId);
   file.setTrashed(true);
+  bumpDriveCacheVer_();
   return { id: fileId, trashed: true };
 }
 
