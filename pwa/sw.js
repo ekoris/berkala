@@ -1,0 +1,69 @@
+const CACHE_NAME = 'berkala-shell-v1';
+
+const SHELL_ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './config.js',
+  './css/style.css',
+  './js/api.js',
+  './js/auth.js',
+  './js/files.js',
+  './js/notes.js',
+  './js/app.js',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/apple-touch-icon.png'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS))
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      )
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') {
+    return;
+  }
+
+  const url = new URL(req.url);
+
+  // Jangan cache request lintas origin ke Google Apps Script / Google Auth / API
+  if (
+    url.origin !== self.location.origin ||
+    url.hostname.includes('script.google.com') ||
+    url.hostname.includes('script.googleusercontent.com') ||
+    url.hostname.includes('accounts.google.com') ||
+    url.hostname.includes('googleapis.com')
+  ) {
+    return;
+  }
+
+  event.respondWith(
+    fetch(req)
+      .then((networkRes) => {
+        if (networkRes && networkRes.status === 200) {
+          const cloned = networkRes.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, cloned));
+        }
+        return networkRes;
+      })
+      .catch(() => caches.match(req))
+  );
+});

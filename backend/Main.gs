@@ -1,0 +1,134 @@
+/**
+ * BerKala - Entry Point Web App (doGet & doPost)
+ */
+
+function jsonResponse_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(
+    ContentService.MimeType.JSON
+  );
+}
+
+/**
+ * Endpoint GET untuk cek kesehatan & status konfigurasi API BerKala.
+ */
+function doGet() {
+  var cfg = getConfig();
+  var configured = Boolean(cfg.rootFolderId && cfg.sheetId && cfg.hasPasscode);
+
+  return jsonResponse_({
+    ok: true,
+    app: 'BerKala',
+    version: '1.1.0',
+    configured: configured
+  });
+}
+
+/**
+ * Endpoint POST utama. Menerima JSON { action, token, payload }
+ * dengan Content-Type text/plain;charset=utf-8 dari PWA.
+ */
+function doPost(e) {
+  try {
+    if (!e || !e.postData || !e.postData.contents) {
+      throw new Error('Request body kosong.');
+    }
+
+    var body = JSON.parse(e.postData.contents);
+    var action = String(body.action || '').trim();
+    var payload = body.payload || {};
+
+    if (action === 'login') {
+      return jsonResponse_({
+        ok: true,
+        data: loginWithPasscode(payload.name, payload.passcode)
+      });
+    }
+
+    var token = body.token || '';
+    var user = verifySession(token);
+    var data;
+
+    switch (action) {
+      case 'getProfile':
+        data = { user: user };
+        break;
+      case 'logout':
+        data = logoutSession(token);
+        break;
+      case 'changePasscode':
+        data = changePasscode(payload.currentPasscode, payload.newPasscode, token);
+        break;
+
+      // Drive - Folder & Berkas
+      case 'listFolder':
+        data = listFolderContents(payload.folderId || '');
+        break;
+      case 'searchDrive':
+        data = searchDrive(payload.query || '');
+        break;
+      case 'createFolder':
+        data = createFolder(payload.parentId || '', payload.name);
+        break;
+      case 'renameFolder':
+        data = renameFolder(payload.folderId, payload.newName);
+        break;
+      case 'moveFolder':
+        data = moveFolder(payload.folderId, payload.targetParentId || '');
+        break;
+      case 'deleteFolder':
+        data = deleteFolder(payload.folderId);
+        break;
+      case 'uploadFile':
+        data = uploadFile(
+          payload.folderId || '',
+          payload.name,
+          payload.mimeType,
+          payload.base64Data
+        );
+        break;
+      case 'renameFile':
+        data = renameFile(payload.fileId, payload.newName);
+        break;
+      case 'moveFile':
+        data = moveFile(payload.fileId, payload.targetFolderId || '');
+        break;
+      case 'deleteFile':
+        data = deleteFile(payload.fileId);
+        break;
+      case 'downloadFile':
+        data = downloadFile(payload.fileId);
+        break;
+
+      // Notes & Labels
+      case 'listNotes':
+        data = listNotes(payload);
+        break;
+      case 'createNote':
+        data = createNote(payload, user.name);
+        break;
+      case 'updateNote':
+        data = updateNote(payload.id, payload, user.name);
+        break;
+      case 'deleteNote':
+        data = deleteNote(payload.id);
+        break;
+      case 'createLabel':
+        data = createLabel(payload.name, payload.color);
+        break;
+      case 'deleteLabel':
+        data = deleteLabel(payload.id);
+        break;
+
+      default:
+        throw new Error('Action tidak dikenali: ' + action);
+    }
+
+    return jsonResponse_({ ok: true, data: data });
+  } catch (err) {
+    return jsonResponse_({
+      ok: false,
+      error: err && err.message ? err.message : 'Terjadi kesalahan pada server.',
+      code: err && err.code ? err.code : 'SERVER_ERROR'
+    });
+  }
+}
