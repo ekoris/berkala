@@ -18,7 +18,7 @@ function doGet() {
   return jsonResponse_({
     ok: true,
     app: 'BerKala',
-    version: '1.3.0',
+    version: '1.4.0',
     configured: configured
   });
 }
@@ -78,7 +78,7 @@ function doPost(e) {
         data = listFolderContents(payload.folderId || '');
         break;
       case 'searchDrive':
-        data = searchDrive(payload.query || '');
+        data = searchDrive(payload.query || '', payload.tag || '');
         break;
       case 'createFolder':
         data = createFolder(payload.parentId || '', payload.name);
@@ -97,8 +97,12 @@ function doPost(e) {
           payload.folderId || '',
           payload.name,
           payload.mimeType,
-          payload.base64Data
+          payload.base64Data,
+          payload.tags || []
         );
+        break;
+      case 'updateFileTags':
+        data = updateFileTags(payload.fileId, payload.tags || []);
         break;
       case 'renameFile':
         data = renameFile(payload.fileId, payload.newName);

@@ -158,6 +158,66 @@ function serializeFolder_(folder, parentId) {
   };
 }
 
+function normalizeTags_(rawTags) {
+  var list = Array.isArray(rawTags)
+    ? rawTags
+    : String(rawTags || '').split(',');
+  var seen = {};
+  var result = [];
+  list.forEach(function (item) {
+    var clean = String(item || '').trim().replace(/^#+/, '').trim();
+    if (!clean) return;
+    var key = clean.toLowerCase();
+    if (!seen[key]) {
+      seen[key] = true;
+      result.push(clean);
+    }
+  });
+  return result;
+}
+
+function readFileTags_(file) {
+  var desc = file.getDescription() || '';
+  if (!desc) return [];
+  try {
+    var parsed = JSON.parse(desc);
+    if (parsed && Array.isArray(parsed.tags)) {
+      return normalizeTags_(parsed.tags);
+    }
+  } catch (err) {
+    // Abaikan deskripsi lama non-JSON
+  }
+  return [];
+}
+
+function writeFileTags_(file, tags) {
+  var normalized = normalizeTags_(tags);
+  file.setDescription(JSON.stringify({ tags: normalized }));
+  return normalized;
+}
+
+function collectAllTagsInTree_(folder, sheetId, seenMap, outList) {
+  var fileIter = folder.getFiles();
+  while (fileIter.hasNext()) {
+    var f = fileIter.next();
+    if (f.isTrashed() || f.getId() === sheetId) continue;
+    readFileTags_(f).forEach(function (t) {
+      var key = t.toLowerCase();
+      if (!seenMap[key]) {
+        seenMap[key] = true;
+        outList.push(t);
+      }
+    });
+  }
+  var subIter = folder.getFolders();
+  while (subIter.hasNext()) {
+    var sub = subIter.next();
+    if (!sub.isTrashed()) {
+      collectAllTagsInTree_(sub, sheetId, seenMap, outList);
+    }
+  }
+}
+
 function serializeFile_(file, parentId) {
   return {
     id: file.getId(),
@@ -167,7 +227,8 @@ function serializeFile_(file, parentId) {
     updatedAt: file.getLastUpdated().toISOString(),
     createdAt: file.getDateCreated().toISOString(),
     parentId: parentId || '',
-    webViewLink: file.getUrl()
+    webViewLink: file.getUrl(),
+    tags: readFileTags_(file)
   };
 }
 
@@ -220,43 +281,66 @@ function listFolderContents(folderId) {
   });
 
   var files = [];
+  var tagSeen = {};
+  var availableTags = [];
   var fileIter = targetFolder.getFiles();
   while (fileIter.hasNext()) {
     var f = fileIter.next();
     if (!f.isTrashed() && f.getId() !== ctx.sheetId) {
-      files.push(serializeFile_(f, currentId));
+      var serialized = serializeFile_(f, currentId);
+      files.push(serialized);
+      serialized.tags.forEach(function (t) {
+        var key = t.toLowerCase();
+        if (!tagSeen[key]) {
+          tagSeen[key] = true;
+          availableTags.push(t);
+        }
+      });
     }
   }
   files.sort(function (a, b) {
     return b.updatedAt.localeCompare(a.updatedAt);
   });
 
+  if (isRoot) {
+    collectAllTagsInTree_(ctx.rootFolder, ctx.sheetId, tagSeen, availableTags);
+  }
+  availableTags.sort(function (a, b) {
+    return a.localeCompare(b);
+  });
+
   return {
     currentFolder: {
       id: currentId,
       name: currentId === ctx.rootId ? 'BerKala' : targetFolder.getName(),
-      isRoot: currentId === ctx.rootId
+      isRoot: isRoot
     },
     breadcrumbs: buildBreadcrumbs_(targetFolder, ctx.rootId),
     folders: folders,
     files: files,
+    availableTags: availableTags,
     allFolders: collectAllFolders_(ctx.rootFolder)
   };
 }
 
 /**
  * Mencari folder dan berkas secara rekursif di dalam ROOT_FOLDER_ID.
+ * Mendukung pencarian teks (nama/tag) dan/atau filter tag tertentu.
  * @param {string} query
+ * @param {string=} tagFilter
  */
-function searchDrive(query) {
+function searchDrive(query, tagFilter) {
   var ctx = getDriveContext_();
   var q = String(query || '').trim().toLowerCase();
-  if (!q) {
-    return { folders: [], files: [], allFolders: collectAllFolders_(ctx.rootFolder) };
+  var tag = String(tagFilter || '').trim().replace(/^#+/, '').toLowerCase();
+  if (!q && !tag) {
+    return { folders: [], files: [], availableTags: [], allFolders: collectAllFolders_(ctx.rootFolder) };
   }
 
   var matchedFolders = [];
   var matchedFiles = [];
+  var tagSeen = {};
+  var availableTags = [];
 
   function walk(folder, pathPrefix) {
     var folderId = folder.getId();
@@ -267,8 +351,26 @@ function searchDrive(query) {
       if (file.isTrashed() || file.getId() === ctx.sheetId) {
         continue;
       }
-      if (file.getName().toLowerCase().indexOf(q) !== -1) {
-        var serializedFile = serializeFile_(file, folderId);
+      var serializedFile = serializeFile_(file, folderId);
+      serializedFile.tags.forEach(function (t) {
+        var key = t.toLowerCase();
+        if (!tagSeen[key]) {
+          tagSeen[key] = true;
+          availableTags.push(t);
+        }
+      });
+
+      var matchesTag = !tag || serializedFile.tags.some(function (t) {
+        return t.toLowerCase() === tag;
+      });
+      var matchesQuery =
+        !q ||
+        file.getName().toLowerCase().indexOf(q) !== -1 ||
+        serializedFile.tags.some(function (t) {
+          return t.toLowerCase().indexOf(q) !== -1;
+        });
+
+      if (matchesTag && matchesQuery) {
         serializedFile.folderPath = pathPrefix;
         matchedFiles.push(serializedFile);
       }
@@ -281,7 +383,7 @@ function searchDrive(query) {
         continue;
       }
       var subPath = pathPrefix + ' / ' + sub.getName();
-      if (sub.getName().toLowerCase().indexOf(q) !== -1) {
+      if (q && !tag && sub.getName().toLowerCase().indexOf(q) !== -1) {
         var serializedFolder = serializeFolder_(sub, folderId);
         serializedFolder.folderPath = pathPrefix;
         matchedFolders.push(serializedFolder);
@@ -298,10 +400,14 @@ function searchDrive(query) {
   matchedFiles.sort(function (a, b) {
     return b.updatedAt.localeCompare(a.updatedAt);
   });
+  availableTags.sort(function (a, b) {
+    return a.localeCompare(b);
+  });
 
   return {
     folders: matchedFolders,
     files: matchedFiles,
+    availableTags: availableTags,
     allFolders: collectAllFolders_(ctx.rootFolder)
   };
 }
@@ -384,7 +490,7 @@ function deleteFolder(folderId) {
   return { id: folderId, trashed: true };
 }
 
-function uploadFile(folderId, name, mimeType, base64Data) {
+function uploadFile(folderId, name, mimeType, base64Data, tags) {
   var ctx = getDriveContext_();
   var cleanName = String(name || '').trim();
   if (!cleanName) {
@@ -404,7 +510,19 @@ function uploadFile(folderId, name, mimeType, base64Data) {
 
   var blob = Utilities.newBlob(bytes, mimeType || 'application/octet-stream', cleanName);
   var createdFile = parentFolder.createFile(blob);
+  var normalizedTags = normalizeTags_(tags);
+  if (normalizedTags.length > 0) {
+    writeFileTags_(createdFile, normalizedTags);
+  }
   return serializeFile_(createdFile, parentFolder.getId());
+}
+
+function updateFileTags(fileId, tags) {
+  var ctx = getDriveContext_();
+  var file = DriveApp.getFileById(fileId);
+  assertFileInsideRoot_(file, ctx.rootId, ctx.sheetId);
+  writeFileTags_(file, tags);
+  return serializeFile_(file, '');
 }
 
 function renameFile(fileId, newName) {

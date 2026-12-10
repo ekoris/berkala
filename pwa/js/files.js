@@ -1,5 +1,5 @@
 /**
- * BerKala - Pengelola Berkas, Kategori Keluarga & Folder Google Drive
+ * BerKala - Pengelola Berkas, Kategori Keluarga, Tag & Folder Google Drive
  */
 (function (window) {
   const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
@@ -9,11 +9,14 @@
     currentFolderName: 'BerKala',
     isRoot: true,
     parentFolderId: '',
+    parentFolderName: '',
     breadcrumbs: [],
     folders: [],
     files: [],
+    availableTags: [],
     allFolders: [],
     searchQuery: '',
+    activeTag: '',
     selectedUploadFile: null,
     activePreviewBlobUrl: '',
     activePreviewMeta: null
@@ -49,6 +52,23 @@
     if ((mimeType || '').includes('pdf')) return 'PDF';
     if ((mimeType || '').startsWith('image/')) return 'IMG';
     return 'DOC';
+  }
+
+  function parseTagInput(raw) {
+    const seen = {};
+    const out = [];
+    String(raw || '')
+      .split(',')
+      .forEach((part) => {
+        const clean = part.trim().replace(/^#+/, '').trim();
+        if (!clean) return;
+        const key = clean.toLowerCase();
+        if (!seen[key]) {
+          seen[key] = true;
+          out.push(clean);
+        }
+      });
+    return out;
   }
 
   function createMenuDotsSvg() {
@@ -89,43 +109,43 @@
     }
   }
 
-  function renderBreadcrumbs() {
-    const nav = document.getElementById('files-breadcrumbs');
-    nav.innerHTML = '';
+  function renderTagFilterBar() {
+    const bar = document.getElementById('files-tag-bar');
+    bar.innerHTML = '';
 
-    if (state.searchQuery) {
-      nav.hidden = false;
-      const label = document.createElement('span');
-      label.className = 'crumb-btn current';
-      label.textContent = 'Hasil pencarian: "' + state.searchQuery + '"';
-      nav.appendChild(label);
+    const tags = state.availableTags || [];
+    if (tags.length === 0 && !state.activeTag) {
+      bar.hidden = true;
       return;
     }
 
-    if (state.isRoot) {
-      nav.hidden = true;
-      return;
-    }
+    bar.hidden = false;
 
-    nav.hidden = false;
-    state.breadcrumbs.forEach((crumb, idx) => {
-      if (idx > 0) {
-        const sep = document.createElement('span');
-        sep.className = 'crumb-sep';
-        sep.textContent = '/';
-        nav.appendChild(sep);
-      }
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = state.activeTag === '' ? 'label-chip active' : 'label-chip';
+    allBtn.textContent = 'Semua';
+    allBtn.addEventListener('click', () => handleTagSelect(''));
+    bar.appendChild(allBtn);
 
+    tags.forEach((tagName) => {
+      const isActive = state.activeTag.toLowerCase() === tagName.toLowerCase();
       const btn = document.createElement('button');
       btn.type = 'button';
-      const isLast = idx === state.breadcrumbs.length - 1;
-      btn.className = isLast ? 'crumb-btn current' : 'crumb-btn';
-      btn.textContent = crumb.name;
-      if (!isLast) {
-        btn.addEventListener('click', () => loadFolder(crumb.id));
-      }
-      nav.appendChild(btn);
+      btn.className = isActive ? 'label-chip active' : 'label-chip';
+      btn.textContent = '#' + tagName;
+      btn.addEventListener('click', () => handleTagSelect(isActive ? '' : tagName));
+      bar.appendChild(btn);
     });
+  }
+
+  function handleTagSelect(tagName) {
+    state.activeTag = tagName;
+    if (state.isRoot || state.searchQuery) {
+      runSearch(state.searchQuery, state.activeTag);
+    } else {
+      renderDriveItems();
+    }
   }
 
   function formatCategoryCount(folder) {
@@ -149,7 +169,10 @@
       const mainBtn = document.createElement('button');
       mainBtn.type = 'button';
       mainBtn.className = 'category-tile-btn';
-      mainBtn.addEventListener('click', () => loadFolder(cat.id));
+      mainBtn.addEventListener('click', () => {
+        state.activeTag = '';
+        loadFolder(cat.id);
+      });
 
       const nameEl = document.createElement('span');
       nameEl.className = 'category-tile-name';
@@ -169,7 +192,13 @@
       menuBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         openItemActions('Kategori: ' + cat.name, [
-          { label: 'Buka Kategori', onClick: () => loadFolder(cat.id) },
+          {
+            label: 'Buka Kategori',
+            onClick: () => {
+              state.activeTag = '';
+              loadFolder(cat.id);
+            }
+          },
           { label: 'Ubah Nama Kategori', onClick: () => openFolderModal('rename', cat, true) },
           {
             label: 'Hapus Kategori',
@@ -183,7 +212,6 @@
       grid.appendChild(tile);
     });
 
-    // Tile "+ Tambah Kategori"
     const addBtn = document.createElement('button');
     addBtn.type = 'button';
     addBtn.className = 'category-tile-add';
@@ -227,6 +255,7 @@
         document.getElementById('files-search-input').value = '';
         document.getElementById('files-search-clear').hidden = true;
         state.searchQuery = '';
+        state.activeTag = '';
         loadFolder(folder.id);
       });
 
@@ -237,7 +266,13 @@
       menuBtn.innerHTML = createMenuDotsSvg();
       menuBtn.addEventListener('click', () => {
         openItemActions('Folder: ' + folder.name, [
-          { label: 'Buka Folder', onClick: () => loadFolder(folder.id) },
+          {
+            label: 'Buka Folder',
+            onClick: () => {
+              state.activeTag = '';
+              loadFolder(folder.id);
+            }
+          },
           { label: 'Ubah Nama', onClick: () => openFolderModal('rename', folder, false) },
           { label: 'Pindah Folder', onClick: () => openMoveModal('folder', folder) },
           { label: 'Hapus Folder', danger: true, onClick: () => confirmDeleteFolder(folder, false) }
@@ -249,11 +284,11 @@
     });
   }
 
-  function renderFilesList() {
+  function renderFilesList(filesToRender) {
     const filesList = document.getElementById('files-list');
     filesList.innerHTML = '';
 
-    state.files.forEach((file) => {
+    filesToRender.forEach((file) => {
       const row = document.createElement('div');
       row.className = 'file-row';
 
@@ -279,6 +314,19 @@
       sub.textContent = pathText + formatBytes(file.size) + ' | ' + formatDate(file.updatedAt);
 
       metaWrap.append(nameBtn, sub);
+
+      if (file.tags && file.tags.length > 0) {
+        const tagsWrap = document.createElement('div');
+        tagsWrap.className = 'file-tags';
+        file.tags.forEach((t) => {
+          const pill = document.createElement('span');
+          pill.className = 'file-tag-pill';
+          pill.textContent = '#' + t;
+          tagsWrap.appendChild(pill);
+        });
+        metaWrap.appendChild(tagsWrap);
+      }
+
       main.append(badge, metaWrap);
 
       const menuBtn = document.createElement('button');
@@ -289,6 +337,7 @@
       menuBtn.addEventListener('click', () => {
         openItemActions(file.name, [
           { label: 'Buka / Pratinjau', onClick: () => openPreviewModal(file) },
+          { label: 'Atur Tag', onClick: () => openFileTagsModal(file) },
           { label: 'Unduh Berkas', onClick: () => triggerDirectDownload(file) },
           { label: 'Ubah Nama', onClick: () => openRenameFileModal(file) },
           { label: 'Pindah Folder', onClick: () => openMoveModal('file', file) },
@@ -302,12 +351,33 @@
   }
 
   function renderDriveItems() {
-    renderBreadcrumbs();
+    renderTagFilterBar();
 
-    const showHomeCategories = state.isRoot && !state.searchQuery;
+    const isSearchingOrGlobalTag = Boolean(state.searchQuery) || (state.isRoot && Boolean(state.activeTag));
+    const showHomeCategories = state.isRoot && !isSearchingOrGlobalTag;
+
     document.getElementById('files-toolbar-actions').hidden = showHomeCategories;
-    document.getElementById('category-back-bar').hidden = showHomeCategories || Boolean(state.searchQuery);
+    document.getElementById('category-back-bar').hidden = showHomeCategories || isSearchingOrGlobalTag;
     document.getElementById('current-folder-heading').textContent = state.currentFolderName || '';
+
+    const parentLabel = document.getElementById('current-folder-parent');
+    if (!showHomeCategories && state.parentFolderName && state.parentFolderName !== 'BerKala') {
+      parentLabel.textContent = 'dalam ' + state.parentFolderName;
+      parentLabel.hidden = false;
+    } else {
+      parentLabel.hidden = true;
+    }
+
+    const banner = document.getElementById('files-filter-banner');
+    if (isSearchingOrGlobalTag) {
+      const parts = [];
+      if (state.searchQuery) parts.push('Cari: "' + state.searchQuery + '"');
+      if (state.activeTag) parts.push('Tag: #' + state.activeTag);
+      banner.textContent = parts.join(' | ');
+      banner.hidden = false;
+    } else {
+      banner.hidden = true;
+    }
 
     const categoriesSection = document.getElementById('categories-section');
     const foldersSection = document.getElementById('folders-section');
@@ -319,7 +389,7 @@
       filesSection.hidden = state.files.length === 0;
       renderCategoriesGrid();
       if (state.files.length > 0) {
-        renderFilesList();
+        renderFilesList(state.files);
       }
       showState('content');
       return;
@@ -327,24 +397,34 @@
 
     categoriesSection.hidden = true;
 
-    if (state.folders.length === 0 && state.files.length === 0) {
+    let visibleFiles = state.files;
+    let visibleFolders = state.folders;
+    if (state.activeTag && !isSearchingOrGlobalTag) {
+      const targetTag = state.activeTag.toLowerCase();
+      visibleFiles = state.files.filter((f) =>
+        (f.tags || []).some((t) => t.toLowerCase() === targetTag)
+      );
+      visibleFolders = [];
+    }
+
+    if (visibleFolders.length === 0 && visibleFiles.length === 0) {
       showState(
         'empty',
-        state.searchQuery
-          ? 'Tidak ada folder atau berkas yang cocok dengan pencarian Anda.'
-          : 'Kategori ini masih kosong. Upload dokumen penting atau buat folder baru.'
+        isSearchingOrGlobalTag || state.activeTag
+          ? 'Tidak ada berkas yang cocok dengan pencarian atau tag ini.'
+          : 'Kategori ini masih kosong. Ketuk + Upload atau + Folder di atas.'
       );
       return;
     }
 
-    foldersSection.hidden = state.folders.length === 0;
-    filesSection.hidden = state.files.length === 0;
+    foldersSection.hidden = visibleFolders.length === 0;
+    filesSection.hidden = visibleFiles.length === 0;
 
-    if (state.folders.length > 0) {
+    if (visibleFolders.length > 0) {
       renderSubfoldersGrid();
     }
-    if (state.files.length > 0) {
-      renderFilesList();
+    if (visibleFiles.length > 0) {
+      renderFilesList(visibleFiles);
     }
 
     showState('content');
@@ -360,12 +440,17 @@
       state.currentFolderName = data.currentFolder.name;
       state.isRoot = Boolean(data.currentFolder.isRoot);
       state.breadcrumbs = data.breadcrumbs || [];
-      state.parentFolderId =
-        state.breadcrumbs.length >= 2
-          ? state.breadcrumbs[state.breadcrumbs.length - 2].id
-          : '';
+      if (state.breadcrumbs.length >= 2) {
+        const parent = state.breadcrumbs[state.breadcrumbs.length - 2];
+        state.parentFolderId = parent.id;
+        state.parentFolderName = parent.name;
+      } else {
+        state.parentFolderId = '';
+        state.parentFolderName = '';
+      }
       state.folders = data.folders || [];
       state.files = data.files || [];
+      state.availableTags = data.availableTags || [];
       state.allFolders = data.allFolders || [];
       renderDriveItems();
     } catch (err) {
@@ -373,19 +458,28 @@
     }
   }
 
-  async function runSearch(query) {
+  async function runSearch(query, tagFilter) {
     const q = String(query || '').trim();
+    const t = String(tagFilter !== undefined ? tagFilter : state.activeTag || '').trim();
     state.searchQuery = q;
-    if (!q) {
+    state.activeTag = t;
+
+    if (!q && !t) {
       await loadFolder(state.currentFolderId);
       return;
     }
 
     showState('loading');
     try {
-      const data = await window.BerKalaApi.callApi('searchDrive', { query: q });
+      const data = await window.BerKalaApi.callApi('searchDrive', {
+        query: q,
+        tag: t
+      });
       state.folders = data.folders || [];
       state.files = data.files || [];
+      if (data.availableTags && data.availableTags.length > 0) {
+        state.availableTags = data.availableTags;
+      }
       if (data.allFolders) {
         state.allFolders = data.allFolders;
       }
@@ -396,10 +490,31 @@
   }
 
   function reloadCurrent() {
-    if (state.searchQuery) {
-      return runSearch(state.searchQuery);
+    if (state.searchQuery || (state.isRoot && state.activeTag)) {
+      return runSearch(state.searchQuery, state.activeTag);
     }
     return loadFolder(state.currentFolderId);
+  }
+
+  function renderTagSuggestions(containerId, inputId) {
+    const wrap = document.getElementById(containerId);
+    const input = document.getElementById(inputId);
+    wrap.innerHTML = '';
+
+    (state.availableTags || []).slice(0, 12).forEach((tagName) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'picker-chip';
+      btn.textContent = '#' + tagName;
+      btn.addEventListener('click', () => {
+        const current = parseTagInput(input.value);
+        if (!current.some((c) => c.toLowerCase() === tagName.toLowerCase())) {
+          current.push(tagName);
+          input.value = current.join(', ');
+        }
+      });
+      wrap.appendChild(btn);
+    });
   }
 
   /* ---- Upload Berkas ---- */
@@ -408,6 +523,7 @@
     document.getElementById('form-upload').reset();
     document.getElementById('upload-selected-name').hidden = true;
     document.getElementById('upload-target-folder').textContent = state.currentFolderName || 'BerKala';
+    renderTagSuggestions('upload-tags-suggestions', 'upload-tags-input');
     window.BerKalaApp.openModal('modal-upload');
   }
 
@@ -448,6 +564,7 @@
       window.BerKalaApp.showToast('Nama berkas wajib diisi.', true);
       return;
     }
+    const tags = parseTagInput(document.getElementById('upload-tags-input').value);
 
     const btn = document.getElementById('btn-submit-upload');
     btn.disabled = true;
@@ -459,7 +576,8 @@
         folderId: state.currentFolderId,
         name: customName,
         mimeType: state.selectedUploadFile.type || 'application/octet-stream',
-        base64Data: base64Data
+        base64Data: base64Data,
+        tags: tags
       });
       window.BerKalaApp.closeModal();
       window.BerKalaApp.showToast('Berkas berhasil diunggah ke Google Drive.');
@@ -469,6 +587,40 @@
     } finally {
       btn.disabled = false;
       btn.textContent = 'Upload';
+    }
+  }
+
+  /* ---- Edit File Tags ---- */
+  let taggingFile = null;
+
+  function openFileTagsModal(file) {
+    taggingFile = file;
+    document.getElementById('file-tags-name').textContent = file.name;
+    document.getElementById('edit-file-tags-input').value = (file.tags || []).join(', ');
+    renderTagSuggestions('edit-tags-suggestions', 'edit-file-tags-input');
+    window.BerKalaApp.openModal('modal-file-tags');
+    document.getElementById('edit-file-tags-input').focus();
+  }
+
+  async function submitFileTags(e) {
+    e.preventDefault();
+    if (!taggingFile) return;
+    const tags = parseTagInput(document.getElementById('edit-file-tags-input').value);
+    const btn = document.getElementById('btn-submit-file-tags');
+    btn.disabled = true;
+
+    try {
+      await window.BerKalaApi.callApi('updateFileTags', {
+        fileId: taggingFile.id,
+        tags: tags
+      });
+      window.BerKalaApp.closeModal();
+      window.BerKalaApp.showToast('Tag berkas diperbarui.');
+      await reloadCurrent();
+    } catch (err) {
+      window.BerKalaApp.showToast(err.message || 'Gagal menyimpan tag.', true);
+    } finally {
+      btn.disabled = false;
     }
   }
 
@@ -744,14 +896,14 @@
   function bindEvents() {
     document.getElementById('btn-files-retry').addEventListener('click', reloadCurrent);
     document.getElementById('btn-back-parent').addEventListener('click', () => {
+      state.activeTag = '';
       loadFolder(state.parentFolderId || '');
     });
     document.getElementById('btn-upload-file').addEventListener('click', openUploadModal);
-    document.getElementById('btn-empty-upload').addEventListener('click', openUploadModal);
     document.getElementById('btn-new-folder').addEventListener('click', () => openFolderModal('create', null, false));
-    document.getElementById('btn-empty-folder').addEventListener('click', () => openFolderModal('create', null, false));
 
     document.getElementById('form-upload').addEventListener('submit', submitUpload);
+    document.getElementById('form-file-tags').addEventListener('submit', submitFileTags);
     document.getElementById('form-folder').addEventListener('submit', submitFolder);
     document.getElementById('form-rename-file').addEventListener('submit', submitRenameFile);
     document.getElementById('form-move').addEventListener('submit', submitMove);
@@ -791,18 +943,21 @@
       const val = searchInput.value.trim();
       searchClear.hidden = val.length === 0;
       clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => runSearch(val), 350);
+      searchTimer = setTimeout(() => runSearch(val, state.activeTag), 350);
     });
     searchClear.addEventListener('click', () => {
       searchInput.value = '';
       searchClear.hidden = true;
-      runSearch('');
+      runSearch('', state.activeTag);
     });
   }
 
   window.BerKalaFiles = {
     bindEvents: bindEvents,
-    loadInitial: () => loadFolder(''),
+    loadInitial: () => {
+      state.activeTag = '';
+      return loadFolder('');
+    },
     revokePreviewUrl: revokePreviewUrl
   };
 })(window);
