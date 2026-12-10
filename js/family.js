@@ -2,6 +2,7 @@
  * BerKala - Pengelola Anggota Keluarga (Manajemen Keluarga)
  */
 (function (window) {
+  const FAMILY_CACHE_KEY = 'berkala_family_cache_v1';
   const state = {
     members: [],
     editingMember: null
@@ -111,13 +112,35 @@
   }
 
   async function loadMembers() {
-    showState('loading');
+    let hasCache = false;
+    try {
+      const cached = JSON.parse(localStorage.getItem(FAMILY_CACHE_KEY) || 'null');
+      if (cached && Array.isArray(cached.members)) {
+        state.members = cached.members;
+        renderMembers();
+        hasCache = true;
+      }
+    } catch (err) {
+      // Abaikan cache korup
+    }
+
+    if (!hasCache) {
+      showState('loading');
+    }
+
     try {
       const data = await window.BerKalaApi.callApi('listMembers', {});
+      try {
+        localStorage.setItem(FAMILY_CACHE_KEY, JSON.stringify(data));
+      } catch (err) {
+        // Abaikan quota penuh
+      }
       state.members = data.members || [];
       renderMembers();
     } catch (err) {
-      showState('error', err.message || 'Gagal memuat daftar anggota keluarga.');
+      if (!hasCache) {
+        showState('error', err.message || 'Gagal memuat daftar anggota keluarga.');
+      }
     }
   }
 

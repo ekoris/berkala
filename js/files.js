@@ -3,6 +3,7 @@
  */
 (function (window) {
   const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+  const DRIVE_CACHE_KEY = 'berkala_drive_cache_v1';
 
   const state = {
     currentFolderId: '',
@@ -14,7 +15,7 @@
     folders: [],
     files: [],
     availableTags: [],
-    allFolders: [],
+    allFolders: null,
     searchQuery: '',
     activeTag: '',
     selectedUploadFile: null,
@@ -23,6 +24,41 @@
   };
 
   let searchTimer = null;
+
+  function readDriveCacheMap() {
+    try {
+      return JSON.parse(localStorage.getItem(DRIVE_CACHE_KEY) || '{}');
+    } catch (err) {
+      return {};
+    }
+  }
+
+  function getCachedFolder(folderId) {
+    const map = readDriveCacheMap();
+    return map[folderId || 'root'] || null;
+  }
+
+  function setCachedFolder(folderId, data) {
+    try {
+      const map = readDriveCacheMap();
+      const key = folderId || 'root';
+      map[key] = data;
+      // Simpan root + maks 12 folder terakhir agar localStorage tetap ringan
+      const keys = Object.keys(map);
+      if (keys.length > 13) {
+        const dropKey = keys.find((k) => k !== 'root' && k !== key);
+        if (dropKey) delete map[dropKey];
+      }
+      localStorage.setItem(DRIVE_CACHE_KEY, JSON.stringify(map));
+    } catch (err) {
+      // Abaikan jika localStorage penuh
+    }
+  }
+
+  function invalidateDriveCache() {
+    state.allFolders = null;
+    localStorage.removeItem(DRIVE_CACHE_KEY);
+  }
 
   function formatBytes(bytes) {
     const n = Number(bytes || 0);
@@ -430,31 +466,53 @@
     showState('content');
   }
 
+  function applyFolderPayload(data) {
+    state.currentFolderId = data.currentFolder.id;
+    state.currentFolderName = data.currentFolder.name;
+    state.isRoot = Boolean(data.currentFolder.isRoot);
+    state.breadcrumbs = data.breadcrumbs || [];
+    if (state.breadcrumbs.length >= 2) {
+      const parent = state.breadcrumbs[state.breadcrumbs.length - 2];
+      state.parentFolderId = parent.id;
+      state.parentFolderName = parent.name;
+    } else {
+      state.parentFolderId = '';
+      state.parentFolderName = '';
+    }
+    state.folders = data.folders || [];
+    state.files = data.files || [];
+    state.availableTags = data.availableTags || [];
+    if (Array.isArray(data.allFolders)) {
+      state.allFolders = data.allFolders;
+    }
+    renderDriveItems();
+  }
+
   async function loadFolder(folderId) {
-    showState('loading');
+    const requestedKey = folderId || '';
+    const cached = getCachedFolder(requestedKey);
+    if (cached && cached.currentFolder) {
+      applyFolderPayload(cached);
+    } else {
+      showState('loading');
+    }
+
     try {
       const data = await window.BerKalaApi.callApi('listFolder', {
-        folderId: folderId || ''
+        folderId: requestedKey
       });
-      state.currentFolderId = data.currentFolder.id;
-      state.currentFolderName = data.currentFolder.name;
-      state.isRoot = Boolean(data.currentFolder.isRoot);
-      state.breadcrumbs = data.breadcrumbs || [];
-      if (state.breadcrumbs.length >= 2) {
-        const parent = state.breadcrumbs[state.breadcrumbs.length - 2];
-        state.parentFolderId = parent.id;
-        state.parentFolderName = parent.name;
-      } else {
-        state.parentFolderId = '';
-        state.parentFolderName = '';
+      setCachedFolder(requestedKey, data);
+      if (data.currentFolder && data.currentFolder.isRoot) {
+        setCachedFolder('', data);
       }
-      state.folders = data.folders || [];
-      state.files = data.files || [];
-      state.availableTags = data.availableTags || [];
-      state.allFolders = data.allFolders || [];
-      renderDriveItems();
+      // Hanya render ulang jika user masih berada di folder yang sama & tidak sedang search
+      if (!state.searchQuery && (state.currentFolderId === requestedKey || !cached || state.isRoot === Boolean(data.currentFolder && data.currentFolder.isRoot))) {
+        applyFolderPayload(data);
+      }
     } catch (err) {
-      showState('error', err.message || 'Gagal memuat folder dari Google Drive.');
+      if (!cached) {
+        showState('error', err.message || 'Gagal memuat folder dari Google Drive.');
+      }
     }
   }
 
@@ -579,6 +637,7 @@
         base64Data: base64Data,
         tags: tags
       });
+      invalidateDriveCache();
       window.BerKalaApp.closeModal();
       window.BerKalaApp.showToast('Berkas berhasil diunggah ke Google Drive.');
       await reloadCurrent();
@@ -614,6 +673,7 @@
         fileId: taggingFile.id,
         tags: tags
       });
+      invalidateDriveCache();
       window.BerKalaApp.closeModal();
       window.BerKalaApp.showToast('Tag berkas diperbarui.');
       await reloadCurrent();
@@ -675,6 +735,7 @@
           folderIsCategory ? 'Kategori baru ditambahkan.' : 'Folder baru berhasil dibuat.'
         );
       }
+      invalidateDriveCache();
       window.BerKalaApp.closeModal();
       await reloadCurrent();
     } catch (err) {
@@ -707,6 +768,7 @@
         fileId: renamingFile.id,
         newName: newName
       });
+      invalidateDriveCache();
       window.BerKalaApp.closeModal();
       window.BerKalaApp.showToast('Nama berkas diperbarui.');
       await reloadCurrent();
@@ -721,28 +783,50 @@
   let movingType = 'file';
   let movingItem = null;
 
-  function openMoveModal(type, item) {
+  async function openMoveModal(type, item) {
     movingType = type;
     movingItem = item;
     document.getElementById('move-item-name').textContent = item.name;
     const select = document.getElementById('move-target-select');
-    select.innerHTML = '';
+    const submitBtn = document.getElementById('btn-submit-move');
 
-    state.allFolders.forEach((f) => {
-      if (type === 'folder' && f.id === item.id) return;
-      const opt = document.createElement('option');
-      opt.value = f.id;
-      opt.textContent = f.path;
-      select.appendChild(opt);
-    });
+    function populateOptions(folders) {
+      select.innerHTML = '';
+      (folders || []).forEach((f) => {
+        if (type === 'folder' && f.id === item.id) return;
+        const opt = document.createElement('option');
+        opt.value = f.id;
+        opt.textContent = f.path;
+        select.appendChild(opt);
+      });
+      submitBtn.disabled = select.options.length === 0;
+    }
 
+    if (Array.isArray(state.allFolders)) {
+      populateOptions(state.allFolders);
+      window.BerKalaApp.openModal('modal-move');
+      return;
+    }
+
+    select.innerHTML = '<option value="">Memuat daftar folder...</option>';
+    submitBtn.disabled = true;
     window.BerKalaApp.openModal('modal-move');
+
+    try {
+      const data = await window.BerKalaApi.callApi('listAllFolders', {});
+      state.allFolders = data.allFolders || [];
+      populateOptions(state.allFolders);
+    } catch (err) {
+      select.innerHTML = '<option value="">Gagal memuat folder</option>';
+      window.BerKalaApp.showToast(err.message || 'Gagal memuat daftar folder.', true);
+    }
   }
 
   async function submitMove(e) {
     e.preventDefault();
     if (!movingItem) return;
     const targetId = document.getElementById('move-target-select').value;
+    if (!targetId) return;
     const btn = document.getElementById('btn-submit-move');
     btn.disabled = true;
 
@@ -758,6 +842,7 @@
           targetFolderId: targetId
         });
       }
+      invalidateDriveCache();
       window.BerKalaApp.closeModal();
       window.BerKalaApp.showToast('Item berhasil dipindahkan.');
       await reloadCurrent();
@@ -775,6 +860,7 @@
       'Hapus ' + label + ' "' + folder.name + '" beserta isinya? Item akan dipindahkan ke Trash Google Drive.',
       async () => {
         await window.BerKalaApi.callApi('deleteFolder', { folderId: folder.id });
+        invalidateDriveCache();
         window.BerKalaApp.showToast(
           (isCategory ? 'Kategori' : 'Folder') + ' dipindahkan ke Trash Google Drive.'
         );
@@ -788,6 +874,7 @@
       'Hapus berkas "' + file.name + '"? Berkas akan dipindahkan ke Trash Google Drive.',
       async () => {
         await window.BerKalaApi.callApi('deleteFile', { fileId: file.id });
+        invalidateDriveCache();
         window.BerKalaApp.showToast('Berkas dipindahkan ke Trash Google Drive.');
         await reloadCurrent();
       }

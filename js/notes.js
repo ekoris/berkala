@@ -3,6 +3,7 @@
  */
 (function (window) {
   const LABEL_COLORS = ['#1E4D3B', '#B8502D', '#2B6CB0', '#744210', '#553C9A', '#0F766E'];
+  const NOTES_CACHE_KEY = 'berkala_notes_cache_v1';
 
   const state = {
     notes: [],
@@ -183,18 +184,48 @@
   }
 
   async function loadNotes() {
-    showState('loading');
+    const isUnfiltered = !state.query && !state.activeLabel;
+    let hasCache = false;
+
+    if (isUnfiltered) {
+      try {
+        const cached = JSON.parse(localStorage.getItem(NOTES_CACHE_KEY) || 'null');
+        if (cached && Array.isArray(cached.notes)) {
+          state.notes = cached.notes;
+          state.labels = cached.labels || [];
+          renderLabelFilterBar();
+          renderNotesGrid();
+          hasCache = true;
+        }
+      } catch (err) {
+        // Abaikan cache korup
+      }
+    }
+
+    if (!hasCache) {
+      showState('loading');
+    }
+
     try {
       const data = await window.BerKalaApi.callApi('listNotes', {
         query: state.query,
         label: state.activeLabel
       });
+      if (isUnfiltered) {
+        try {
+          localStorage.setItem(NOTES_CACHE_KEY, JSON.stringify(data));
+        } catch (err) {
+          // Abaikan quota penuh
+        }
+      }
       state.notes = data.notes || [];
       state.labels = data.labels || [];
       renderLabelFilterBar();
       renderNotesGrid();
     } catch (err) {
-      showState('error', err.message || 'Gagal memuat catatan dari Google Sheets.');
+      if (!hasCache) {
+        showState('error', err.message || 'Gagal memuat catatan dari Google Sheets.');
+      }
     }
   }
 
