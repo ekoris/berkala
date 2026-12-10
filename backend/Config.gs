@@ -177,10 +177,14 @@ function setupInitial() {
     setPasscode_(DEFAULT_INITIAL_PASSCODE);
     Logger.log('PIN / Passcode awal disetel ke: ' + DEFAULT_INITIAL_PASSCODE + ' (segera ubah di Pengaturan PWA).');
   }
+
+  if (spreadsheet) {
+    ensureMembersSheet_(spreadsheet);
+  }
 }
 
 /**
- * Memastikan sheet Notes dan Labels tersedia beserta header-nya.
+ * Memastikan sheet Notes, Labels, dan Members tersedia beserta header-nya.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} spreadsheet
  */
 function ensureSheetsSchema_(spreadsheet) {
@@ -203,4 +207,6 @@ function ensureSheetsSchema_(spreadsheet) {
     labelsSheet.appendRow(LABELS_HEADERS);
     labelsSheet.setFrozenRows(1);
   }
+
+  ensureMembersSheet_(spreadsheet);
 }

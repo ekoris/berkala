@@ -9,10 +9,12 @@
   let pendingConfirmAction = null;
   let deferredInstallPrompt = null;
   let notesLoadedOnce = false;
+  let familyLoadedOnce = false;
 
   const TAB_TITLES = {
     files: 'Berkas Keluarga',
     notes: 'Catatan Keluarga',
+    family: 'Manajemen Keluarga',
     settings: 'Pengaturan'
   };
 
@@ -96,6 +98,11 @@
       notesLoadedOnce = true;
       window.BerKalaNotes.loadInitial();
     }
+
+    if (tabName === 'family' && !familyLoadedOnce) {
+      familyLoadedOnce = true;
+      window.BerKalaFamily.loadInitial();
+    }
   }
 
   /* ---- PWA Install Detection ---- */
@@ -133,13 +140,15 @@
       ? '<img src="' + user.picture + '" alt="' + (user.name || 'Profil') + '">'
       : initials;
 
+    const roleLabel = user.role === 'admin' ? 'Admin Keluarga' : 'Anggota Keluarga';
+
     document.getElementById('sidebar-user-avatar').innerHTML = avatarHtml;
     document.getElementById('sidebar-user-name').textContent = user.name || 'Keluarga';
-    document.getElementById('sidebar-user-email').textContent = user.email || '';
+    document.getElementById('sidebar-user-email').textContent = roleLabel;
 
     document.getElementById('settings-user-avatar').innerHTML = avatarHtml;
     document.getElementById('settings-user-name').textContent = user.name || 'Keluarga';
-    document.getElementById('settings-user-email').textContent = user.email || '';
+    document.getElementById('settings-user-email').textContent = roleLabel;
   }
 
   function showAuthGate(errorMessage, forceConfigEdit) {
@@ -200,10 +209,12 @@
 
     document.getElementById('btn-topbar-logout').addEventListener('click', () => {
       notesLoadedOnce = false;
+      familyLoadedOnce = false;
       window.BerKalaAuth.signOut();
     });
     document.getElementById('btn-settings-logout').addEventListener('click', () => {
       notesLoadedOnce = false;
+      familyLoadedOnce = false;
       window.BerKalaAuth.signOut();
     });
 
@@ -345,6 +356,7 @@
     bindGlobalEvents();
     window.BerKalaFiles.bindEvents();
     window.BerKalaNotes.bindEvents();
+    window.BerKalaFamily.bindEvents();
 
     const authenticated = await window.BerKalaAuth.init({
       onAuthenticated: showAppShell,

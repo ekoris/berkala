@@ -18,7 +18,7 @@ function doGet() {
   return jsonResponse_({
     ok: true,
     app: 'BerKala',
-    version: '1.1.0',
+    version: '1.2.0',
     configured: configured
   });
 }
@@ -56,7 +56,21 @@ function doPost(e) {
         data = logoutSession(token);
         break;
       case 'changePasscode':
-        data = changePasscode(payload.currentPasscode, payload.newPasscode, token);
+        data = changePasscode(payload.currentPasscode, payload.newPasscode, token, user);
+        break;
+
+      // Manajemen Keluarga
+      case 'listMembers':
+        data = listMembers();
+        break;
+      case 'createMember':
+        data = createMember(payload, user);
+        break;
+      case 'updateMember':
+        data = updateMember(payload.id, payload, user);
+        break;
+      case 'deleteMember':
+        data = deleteMember(payload.id, user);
         break;
 
       // Drive - Folder & Berkas
