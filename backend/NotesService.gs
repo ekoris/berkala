@@ -146,6 +146,14 @@ function ensureLabelsExist_(labelsSheet, labelNames) {
   });
 }
 
+function escapeSheetText_(value) {
+  var str = String(value || '');
+  if (/^[=+\-@']/.test(str)) {
+    return "'" + str;
+  }
+  return str;
+}
+
 function createNote(data, userEmail) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) {
@@ -177,8 +185,8 @@ function createNote(data, userEmail) {
 
     ctx.notesSheet.appendRow([
       id,
-      title,
-      content,
+      escapeSheetText_(title),
+      escapeSheetText_(content),
       JSON.stringify(labels),
       pinned,
       now,
@@ -261,7 +269,7 @@ function updateNote(id, data, userEmail) {
     var now = new Date().toISOString();
     ctx.notesSheet
       .getRange(rowIndex, 2, 1, 8)
-      .setValues([[title, content, JSON.stringify(labels), pinned, existingRow[5], now, existingRow[7], userEmail]]);
+      .setValues([[escapeSheetText_(title), escapeSheetText_(content), JSON.stringify(labels), pinned, existingRow[5], now, existingRow[7], userEmail]]);
 
     return {
       id: String(id),

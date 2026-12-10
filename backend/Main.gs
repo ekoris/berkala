@@ -18,7 +18,7 @@ function doGet() {
   return jsonResponse_({
     ok: true,
     app: 'BerKala',
-    version: '1.5.0',
+    version: '1.5.1',
     configured: configured
   });
 }
