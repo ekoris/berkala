@@ -1057,6 +1057,70 @@ select {
   color: var(--muted);
 }
 
+.note-card-body-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+}
+
+.note-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.note-icon-btn:hover {
+  background: var(--surface-alt);
+  color: var(--ink);
+}
+
+.note-icon-btn.active-pin {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.note-icon-btn.danger {
+  color: var(--danger);
+}
+
+.note-icon-btn.danger:hover {
+  background: var(--danger-soft);
+}
+
+.note-detail-content {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  padding: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  user-select: text;
+  max-height: 55dvh;
+  overflow-y: auto;
+}
+
+.note-detail-meta {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
 /* Family Management */
 .family-toolbar {
   display: flex;

@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.5.0">
+  <link rel="stylesheet" href="./css/style.css?v=1.5.2">
 </head>
 <body>
   <!-- Gate: Setup Awal / Login Google -->
@@ -507,6 +507,23 @@
       </div>
     </div>
 
+    <!-- Modal: Detail Catatan -->
+    <div id="modal-note-detail" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="note-detail-title" hidden>
+      <div class="modal-header">
+        <h2 id="note-detail-title" class="modal-title">Detail Catatan</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <div class="modal-body stack-form">
+        <div id="note-detail-labels" class="note-labels" hidden></div>
+        <div id="note-detail-content" class="note-detail-content"></div>
+        <p id="note-detail-meta" class="note-detail-meta"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-note-detail-copy" type="button" class="btn btn-secondary">Salin Teks</button>
+        <button id="btn-note-detail-edit" type="button" class="btn btn-primary">Ubah</button>
+      </div>
+    </div>
+
     <!-- Modal: Buat / Edit Catatan -->
     <div id="modal-note" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="modal-note-title" hidden>
       <div class="modal-header">
@@ -650,12 +667,12 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.5.0"></script>
-  <script src="./js/api.js?v=1.5.0"></script>
-  <script src="./js/auth.js?v=1.5.0"></script>
-  <script src="./js/files.js?v=1.5.0"></script>
-  <script src="./js/notes.js?v=1.5.0"></script>
-  <script src="./js/family.js?v=1.5.0"></script>
-  <script src="./js/app.js?v=1.5.0"></script>
+  <script src="./config.js?v=1.5.2"></script>
+  <script src="./js/api.js?v=1.5.2"></script>
+  <script src="./js/auth.js?v=1.5.2"></script>
+  <script src="./js/files.js?v=1.5.2"></script>
+  <script src="./js/notes.js?v=1.5.2"></script>
+  <script src="./js/family.js?v=1.5.2"></script>
+  <script src="./js/app.js?v=1.5.2"></script>
 </body>
 </html>

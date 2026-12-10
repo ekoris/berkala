@@ -11,6 +11,7 @@
     query: '',
     activeLabel: '',
     editingNote: null,
+    detailNote: null,
     selectedNoteLabels: [],
     selectedLabelColor: LABEL_COLORS[0]
   };
@@ -87,6 +88,55 @@
     });
   }
 
+  function createNoteIconBtn(title, svgPath, extraClass, onClick) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = extraClass ? 'note-icon-btn ' + extraClass : 'note-icon-btn';
+    btn.setAttribute('aria-label', title);
+    btn.title = title;
+    btn.innerHTML =
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      svgPath +
+      '</svg>';
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+
+  function openNoteDetailModal(note) {
+    state.detailNote = note;
+    document.getElementById('note-detail-title').textContent = note.title || '(Tanpa Judul)';
+    document.getElementById('note-detail-content').textContent = note.content || '(Catatan kosong)';
+
+    const labelsEl = document.getElementById('note-detail-labels');
+    labelsEl.innerHTML = '';
+    if (note.labels && note.labels.length > 0) {
+      labelsEl.hidden = false;
+      note.labels.forEach((lblName) => {
+        const pill = document.createElement('span');
+        pill.className = 'note-label-pill';
+
+        const dot = document.createElement('span');
+        dot.className = 'label-dot';
+        dot.style.background = getLabelColor(lblName);
+
+        const txt = document.createElement('span');
+        txt.textContent = lblName;
+
+        pill.append(dot, txt);
+        labelsEl.appendChild(pill);
+      });
+    } else {
+      labelsEl.hidden = true;
+    }
+
+    const metaParts = [];
+    if (note.updatedAt) metaParts.push('Diperbarui: ' + formatDate(note.updatedAt));
+    if (note.updatedBy) metaParts.push('Oleh: ' + note.updatedBy);
+    document.getElementById('note-detail-meta').textContent = metaParts.join(' | ');
+
+    window.BerKalaApp.openModal('modal-note-detail');
+  }
+
   function renderNotesGrid() {
     const grid = document.getElementById('notes-grid');
     grid.innerHTML = '';
@@ -105,6 +155,11 @@
     state.notes.forEach((note) => {
       const card = document.createElement('article');
       card.className = note.pinned ? 'note-card pinned' : 'note-card';
+
+      const bodyBtn = document.createElement('button');
+      bodyBtn.type = 'button';
+      bodyBtn.className = 'note-card-body-btn';
+      bodyBtn.addEventListener('click', () => openNoteDetailModal(note));
 
       const head = document.createElement('div');
       head.className = 'note-card-head';
@@ -125,7 +180,8 @@
       excerpt.className = 'note-excerpt';
       excerpt.textContent = note.content || '';
 
-      card.append(head, excerpt);
+      bodyBtn.append(head, excerpt);
+      card.appendChild(bodyBtn);
 
       if (note.labels && note.labels.length > 0) {
         const labelsWrap = document.createElement('div');
@@ -156,25 +212,35 @@
       const actions = document.createElement('div');
       actions.className = 'item-actions';
 
-      const pinBtn = document.createElement('button');
-      pinBtn.type = 'button';
-      pinBtn.className = 'mini-action';
-      pinBtn.textContent = note.pinned ? 'Lepas' : 'Sematkan';
-      pinBtn.addEventListener('click', () => togglePin(note));
+      const detailBtn = createNoteIconBtn(
+        'Detail Catatan',
+        '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+        '',
+        () => openNoteDetailModal(note)
+      );
 
-      const editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'mini-action';
-      editBtn.textContent = 'Ubah';
-      editBtn.addEventListener('click', () => openNoteModal(note));
+      const pinBtn = createNoteIconBtn(
+        note.pinned ? 'Lepas Sematan' : 'Sematkan Catatan',
+        '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+        note.pinned ? 'active-pin' : '',
+        () => togglePin(note)
+      );
 
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'mini-action danger';
-      delBtn.textContent = 'Hapus';
-      delBtn.addEventListener('click', () => confirmDeleteNote(note));
+      const editBtn = createNoteIconBtn(
+        'Ubah Catatan',
+        '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>',
+        '',
+        () => openNoteModal(note)
+      );
 
-      actions.append(pinBtn, editBtn, delBtn);
+      const delBtn = createNoteIconBtn(
+        'Hapus Catatan',
+        '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+        'danger',
+        () => confirmDeleteNote(note)
+      );
+
+      actions.append(detailBtn, pinBtn, editBtn, delBtn);
       foot.append(meta, actions);
       card.appendChild(foot);
       grid.appendChild(card);
@@ -471,6 +537,24 @@
     document.getElementById('btn-note-inline-label').addEventListener('click', addInlineLabelToNote);
     document.getElementById('form-note').addEventListener('submit', submitNote);
     document.getElementById('form-create-label').addEventListener('submit', submitCreateLabel);
+
+    document.getElementById('btn-note-detail-edit').addEventListener('click', () => {
+      if (!state.detailNote) return;
+      const target = state.detailNote;
+      window.BerKalaApp.closeModal();
+      openNoteModal(target);
+    });
+
+    document.getElementById('btn-note-detail-copy').addEventListener('click', async () => {
+      if (!state.detailNote) return;
+      const text = state.detailNote.content || state.detailNote.title || '';
+      try {
+        await navigator.clipboard.writeText(text);
+        window.BerKalaApp.showToast('Teks catatan disalin.');
+      } catch (err) {
+        window.BerKalaApp.showToast('Gagal menyalin teks.', true);
+      }
+    });
 
     const searchInput = document.getElementById('notes-search-input');
     const searchClear = document.getElementById('notes-search-clear');
