@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>BerKala - Arsip &amp; Catatan Keluarga</title>
+  <meta name="description" content="Penyimpanan dokumen penting dan catatan keluarga di Google Drive &amp; Sheets.">
+  <meta name="theme-color" content="#1E4D3B">
+
+  <!-- PWA & iOS Safari Standalone Meta -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="BerKala">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+
+  <!-- Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <!-- Gate: Setup Awal / Login Google -->
+  <main id="auth-gate" class="auth-gate" hidden>
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="./icons/icon-192.png" alt="Logo BerKala" class="auth-logo" width="52" height="52">
+        <div>
+          <h1 class="auth-title">BerKala</h1>
+          <p class="auth-subtitle">Arsip Dokumen &amp; Catatan Keluarga</p>
+        </div>
+      </div>
+
+      <!-- Bagian 1: Konfigurasi koneksi jika belum diisi -->
+      <section id="gate-setup-section" class="gate-section" hidden>
+        <p class="gate-desc">Hubungkan aplikasi ini ke URL Web App Google Apps Script milik keluarga Anda.</p>
+        <form id="gate-config-form" class="stack-form">
+          <div class="field">
+            <label for="gate-api-url">URL Web App Google Apps Script</label>
+            <input id="gate-api-url" type="url" required placeholder="https://script.google.com/macros/s/.../exec">
+          </div>
+          <div class="gate-actions">
+            <button type="submit" class="btn btn-primary btn-full">Simpan &amp; Lanjut Masuk</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Bagian 2: Form Masuk Passcode / PIN Keluarga -->
+      <section id="gate-login-section" class="gate-section" hidden>
+        <p class="gate-desc">Masukkan nama Anda dan PIN / Passcode keluarga BerKala.</p>
+        <form id="gate-login-form" class="stack-form">
+          <div class="field">
+            <label for="login-name-input">Nama Anggota Keluarga</label>
+            <input id="login-name-input" type="text" required placeholder="Contoh: Ayah atau Ibu" autocomplete="name">
+          </div>
+          <div class="field">
+            <label for="login-passcode-input">PIN / Passcode Keluarga</label>
+            <input id="login-passcode-input" type="password" required placeholder="Minimal 6 karakter" autocomplete="current-password">
+          </div>
+          <div id="auth-gate-status" class="status-banner" hidden></div>
+          <button id="btn-login-submit" type="submit" class="btn btn-primary btn-full">Masuk ke BerKala</button>
+        </form>
+        <button id="btn-edit-gate-config" type="button" class="btn btn-ghost btn-sm" style="margin-top: 12px;">Ubah URL API</button>
+      </section>
+    </div>
+  </main>
+
+  <!-- Aplikasi Utama (Setelah Login Terverifikasi) -->
+  <div id="app-shell" class="app-shell" hidden>
+    <!-- Sidebar Desktop / Tablet -->
+    <aside class="sidebar" aria-label="Navigasi Utama">
+      <div class="sidebar-brand">
+        <img src="./icons/icon-192.png" alt="BerKala" width="36" height="36" class="brand-icon">
+        <div class="brand-text">
+          <span class="brand-name">BerKala</span>
+          <span class="brand-sub">Arsip Keluarga</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-item active" data-tab="files" aria-current="page">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
+          </svg>
+          <span>Berkas</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="notes">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="8" y1="13" x2="16" y2="13"/>
+            <line x1="8" y1="17" x2="13" y2="17"/>
+          </svg>
+          <span>Catatan</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="settings">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span>Pengaturan</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-chip" id="sidebar-user-chip">
+          <div class="user-avatar" id="sidebar-user-avatar">BK</div>
+          <div class="user-meta">
+            <span class="user-name" id="sidebar-user-name">Keluarga</span>
+            <span class="user-email" id="sidebar-user-email"></span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Area Konten Utama -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <img src="./icons/icon-192.png" alt="BerKala" width="28" height="28" class="topbar-mobile-logo">
+          <h1 id="topbar-title" class="topbar-title">Berkas Keluarga</h1>
+        </div>
+        <div class="topbar-right">
+          <button id="btn-theme-toggle" type="button" class="icon-btn" aria-label="Ganti tema terang atau gelap" title="Ganti Tema">
+            <svg id="theme-icon-moon" class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+            <svg id="theme-icon-sun" class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" hidden>
+              <circle cx="12" cy="12" r="5"/>
+              <line x1="12" y1="1" x2="12" y2="3"/>
+              <line x1="12" y1="21" x2="12" y2="23"/>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+              <line x1="1" y1="12" x2="3" y2="12"/>
+              <line x1="21" y1="12" x2="23" y2="12"/>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+            </svg>
+          </button>
+          <button id="btn-topbar-logout" type="button" class="btn btn-ghost btn-sm topbar-logout">Keluar</button>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <!-- TAB 1: BERKAS (GOOGLE DRIVE) -->
+        <section id="view-files" class="tab-view active">
+          <div class="toolbar">
+            <div class="search-box">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input id="files-search-input" type="search" placeholder="Cari berkas atau folder di BerKala..." aria-label="Cari berkas atau folder">
+              <button id="files-search-clear" type="button" class="search-clear" aria-label="Hapus pencarian" hidden>Batal</button>
+            </div>
+            <div class="toolbar-actions">
+              <button id="btn-new-folder" type="button" class="btn btn-secondary">Folder Baru</button>
+              <button id="btn-upload-file" type="button" class="btn btn-primary">Upload Berkas</button>
+            </div>
+          </div>
+
+          <nav id="files-breadcrumbs" class="breadcrumbs" aria-label="Lokasi folder"></nav>
+
+          <!-- State Loading / Error / Empty -->
+          <div id="files-loading" class="state-box" hidden>
+            <div class="spinner" aria-hidden="true"></div>
+            <p>Memuat berkas dari Google Drive...</p>
+          </div>
+          <div id="files-error" class="state-box state-error" hidden>
+            <p id="files-error-msg">Gagal memuat berkas.</p>
+            <button id="btn-files-retry" type="button" class="btn btn-secondary">Coba Lagi</button>
+          </div>
+          <div id="files-empty" class="state-box" hidden>
+            <p id="files-empty-msg">Folder ini masih kosong. Upload dokumen penting atau buat folder baru.</p>
+            <div class="empty-actions">
+              <button id="btn-empty-upload" type="button" class="btn btn-primary">Upload Berkas</button>
+              <button id="btn-empty-folder" type="button" class="btn btn-secondary">Folder Baru</button>
+            </div>
+          </div>
+
+          <!-- Konten Folder & Berkas -->
+          <div id="files-content" hidden>
+            <div id="folders-section" class="drive-section" hidden>
+              <h2 class="section-heading">Folder</h2>
+              <div id="folders-grid" class="folders-grid"></div>
+            </div>
+
+            <div id="drive-files-section" class="drive-section" hidden>
+              <h2 class="section-heading">Berkas</h2>
+              <div id="files-list" class="files-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: CATATAN & LABEL (GOOGLE SHEETS) -->
+        <section id="view-notes" class="tab-view" hidden>
+          <div class="toolbar">
+            <div class="search-box">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input id="notes-search-input" type="search" placeholder="Cari judul, isi catatan, atau label..." aria-label="Cari catatan">
+              <button id="notes-search-clear" type="button" class="search-clear" aria-label="Hapus pencarian catatan" hidden>Batal</button>
+            </div>
+            <div class="toolbar-actions">
+              <button id="btn-manage-labels" type="button" class="btn btn-secondary">Kelola Label</button>
+              <button id="btn-new-note" type="button" class="btn btn-primary">Catatan Baru</button>
+            </div>
+          </div>
+
+          <div id="notes-label-bar" class="label-filter-bar" role="tablist" aria-label="Filter label catatan"></div>
+
+          <!-- State Loading / Error / Empty -->
+          <div id="notes-loading" class="state-box" hidden>
+            <div class="spinner" aria-hidden="true"></div>
+            <p>Memuat catatan dari Google Sheets...</p>
+          </div>
+          <div id="notes-error" class="state-box state-error" hidden>
+            <p id="notes-error-msg">Gagal memuat catatan.</p>
+            <button id="btn-notes-retry" type="button" class="btn btn-secondary">Coba Lagi</button>
+          </div>
+          <div id="notes-empty" class="state-box" hidden>
+            <p id="notes-empty-msg">Belum ada catatan keluarga. Buat catatan pertama Anda sekarang.</p>
+            <button id="btn-empty-note" type="button" class="btn btn-primary">Buat Catatan</button>
+          </div>
+
+          <div id="notes-grid" class="notes-grid" hidden></div>
+        </section>
+
+        <!-- TAB 3: PENGATURAN & INSTALL PWA -->
+        <section id="view-settings" class="tab-view" hidden>
+          <div class="settings-stack">
+            <!-- Kartu Akun -->
+            <div class="settings-card">
+              <h2 class="card-heading">Akun Aktif</h2>
+              <div class="account-summary">
+                <div class="user-avatar lg" id="settings-user-avatar">BK</div>
+                <div>
+                  <p class="account-name" id="settings-user-name">-</p>
+                  <p class="account-email" id="settings-user-email">-</p>
+                </div>
+              </div>
+              <button id="btn-settings-logout" type="button" class="btn btn-danger-outline">Keluar dari Akun</button>
+            </div>
+
+            <!-- Kartu Install PWA -->
+            <div class="settings-card">
+              <h2 class="card-heading">Pasang Aplikasi di HP (PWA)</h2>
+              <p class="card-desc">Gunakan BerKala seperti aplikasi native di layar utama Android atau iPhone Anda.</p>
+
+              <div id="pwa-install-android" hidden>
+                <button id="btn-install-pwa" type="button" class="btn btn-primary">Pasang Aplikasi BerKala</button>
+              </div>
+
+              <div id="pwa-install-ios" class="ios-guide" hidden>
+                <p class="ios-guide-title">Panduan Pasang di iPhone / iPad (Safari):</p>
+                <ol class="ios-steps">
+                  <li>Pastikan halaman ini dibuka di browser <strong>Safari</strong>.</li>
+                  <li>Ketuk tombol <strong>Bagikan (Share)</strong> di bagian bawah layar Safari.</li>
+                  <li>Gulir ke bawah lalu pilih <strong>Tambah ke Layar Utama (Add to Home Screen)</strong>.</li>
+                  <li>Ketuk <strong>Tambah</strong> di pojok kanan atas.</li>
+                </ol>
+              </div>
+
+              <p id="pwa-install-installed" class="muted-note" hidden>Aplikasi sudah berjalan dalam mode terpasang (standalone) atau browser Anda belum menampilkan prompt instalasi otomatis. Pada Chrome Android, Anda juga bisa memilih menu titik tiga &gt; Instal aplikasi.</p>
+            </div>
+
+            <!-- Kartu Tampilan -->
+            <div class="settings-card">
+              <h2 class="card-heading">Tampilan</h2>
+              <div class="theme-options">
+                <button type="button" class="btn btn-secondary" data-set-theme="light">Mode Terang</button>
+                <button type="button" class="btn btn-secondary" data-set-theme="dark">Mode Gelap</button>
+              </div>
+            </div>
+
+            <!-- Kartu Keamanan: Ubah PIN / Passcode -->
+            <div class="settings-card">
+              <h2 class="card-heading">Keamanan: Ubah PIN / Passcode Keluarga</h2>
+              <p class="card-desc">PIN bawaan awal adalah <code>berkala2026</code>. Segera ganti dengan PIN rahasia keluarga Anda.</p>
+              <form id="form-change-passcode" class="stack-form">
+                <div class="field">
+                  <label for="current-passcode-input">PIN / Passcode Saat Ini</label>
+                  <input id="current-passcode-input" type="password" required autocomplete="current-password">
+                </div>
+                <div class="field">
+                  <label for="new-passcode-input">PIN / Passcode Baru (minimal 6 karakter)</label>
+                  <input id="new-passcode-input" type="password" required minlength="6" autocomplete="new-password">
+                </div>
+                <button id="btn-submit-passcode" type="submit" class="btn btn-primary">Simpan PIN Baru</button>
+              </form>
+            </div>
+
+            <!-- Kartu Koneksi Backend -->
+            <div class="settings-card">
+              <h2 class="card-heading">Koneksi Google Apps Script</h2>
+              <form id="settings-config-form" class="stack-form">
+                <div class="field">
+                  <label for="settings-api-url">URL Web App Google Apps Script</label>
+                  <input id="settings-api-url" type="url" required placeholder="https://script.google.com/macros/s/.../exec">
+                </div>
+                <div class="settings-form-actions">
+                  <button id="btn-test-connection" type="button" class="btn btn-secondary">Uji Koneksi</button>
+                  <button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+                </div>
+                <p id="settings-conn-status" class="muted-note" hidden></p>
+              </form>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Bottom Navigation Mobile -->
+    <nav class="bottom-nav" aria-label="Navigasi Bawah">
+      <button type="button" class="bottom-nav-item active" data-tab="files">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
+        </svg>
+        <span>Berkas</span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-tab="notes">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="8" y1="13" x2="16" y2="13"/>
+          <line x1="8" y1="17" x2="13" y2="17"/>
+        </svg>
+        <span>Catatan</span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-tab="settings">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span>Pengaturan</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL BACKDROP -->
+  <div id="modal-backdrop" class="modal-backdrop" hidden>
+    <!-- Modal: Upload Berkas -->
+    <div id="modal-upload" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-upload-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-upload-title" class="modal-title">Upload Berkas</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <form id="form-upload" class="modal-body stack-form">
+        <p class="muted-note">Tujuan folder: <strong id="upload-target-folder">BerKala</strong></p>
+        <label class="dropzone" for="upload-file-input" id="upload-dropzone">
+          <input id="upload-file-input" type="file" hidden>
+          <span class="dropzone-title">Pilih berkas atau seret ke sini</span>
+          <span class="dropzone-sub">Maksimal 15 MB per berkas (PDF, gambar, dokumen)</span>
+          <span id="upload-selected-name" class="dropzone-selected" hidden></span>
+        </label>
+        <div class="field">
+          <label for="upload-custom-name">Nama berkas di Drive</label>
+          <input id="upload-custom-name" type="text" required placeholder="Contoh: KTP-Ayah.pdf">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+          <button id="btn-submit-upload" type="submit" class="btn btn-primary">Upload</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Modal: Buat / Ubah Nama Folder -->
+    <div id="modal-folder" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-folder-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-folder-title" class="modal-title">Folder Baru</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <form id="form-folder" class="modal-body stack-form">
+        <div class="field">
+          <label for="folder-name-input">Nama Folder</label>
+          <input id="folder-name-input" type="text" required placeholder="Contoh: Akta &amp; Sertifikat">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+          <button id="btn-submit-folder" type="submit" class="btn btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Modal: Ubah Nama Berkas -->
+    <div id="modal-rename-file" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-rename-file-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-rename-file-title" class="modal-title">Ubah Nama Berkas</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <form id="form-rename-file" class="modal-body stack-form">
+        <div class="field">
+          <label for="rename-file-input">Nama Berkas Baru</label>
+          <input id="rename-file-input" type="text" required>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+          <button id="btn-submit-rename-file" type="submit" class="btn btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Modal: Pindah Folder / Berkas -->
+    <div id="modal-move" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-move-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-move-title" class="modal-title">Pindahkan ke Folder</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <form id="form-move" class="modal-body stack-form">
+        <p class="muted-note">Memindahkan: <strong id="move-item-name"></strong></p>
+        <div class="field">
+          <label for="move-target-select">Pilih Folder Tujuan</label>
+          <select id="move-target-select" required></select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+          <button id="btn-submit-move" type="submit" class="btn btn-primary">Pindahkan</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Modal: Pratinjau Berkas -->
+    <div id="modal-preview" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="modal-preview-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-preview-title" class="modal-title">Pratinjau Berkas</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <div id="preview-loading" class="state-box" hidden>
+          <div class="spinner" aria-hidden="true"></div>
+          <p>Mengunduh pratinjau berkas...</p>
+        </div>
+        <div id="preview-container" class="preview-container"></div>
+      </div>
+      <div class="modal-footer">
+        <a id="preview-drive-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Buka di Google Drive</a>
+        <button id="btn-preview-download" type="button" class="btn btn-primary">Unduh Berkas</button>
+      </div>
+    </div>
+
+    <!-- Modal: Buat / Edit Catatan -->
+    <div id="modal-note" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="modal-note-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-note-title" class="modal-title">Catatan Baru</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <form id="form-note" class="modal-body stack-form">
+        <div class="field">
+          <label for="note-title-input">Judul Catatan</label>
+          <input id="note-title-input" type="text" placeholder="Contoh: Jadwal Imunisasi &amp; Dokter Anak">
+        </div>
+        <div class="field">
+          <label for="note-content-input">Isi Catatan</label>
+          <textarea id="note-content-input" rows="7" placeholder="Tulis catatan keluarga di sini..."></textarea>
+        </div>
+        <div class="field">
+          <span class="field-label">Label</span>
+          <div id="note-labels-picker" class="note-labels-picker"></div>
+          <div class="inline-add-label">
+            <input id="note-inline-label-input" type="text" placeholder="Tambah label baru...">
+            <button id="btn-note-inline-label" type="button" class="btn btn-secondary btn-sm">Tambah</button>
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input id="note-pinned-input" type="checkbox">
+          <span>Sematkan catatan ini di bagian atas</span>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+          <button id="btn-submit-note" type="submit" class="btn btn-primary">Simpan Catatan</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Modal: Kelola Label -->
+    <div id="modal-labels" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-labels-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-labels-title" class="modal-title">Kelola Label Catatan</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <div class="modal-body stack-form">
+        <form id="form-create-label" class="label-create-form">
+          <div class="field">
+            <label for="new-label-name">Nama Label Baru</label>
+            <input id="new-label-name" type="text" required placeholder="Contoh: Pajak">
+          </div>
+          <div class="field">
+            <span class="field-label">Warna Label</span>
+            <div id="label-color-swatches" class="color-swatches"></div>
+          </div>
+          <button id="btn-submit-label" type="submit" class="btn btn-primary">Buat Label</button>
+        </form>
+        <hr class="divider">
+        <div id="labels-manage-list" class="labels-manage-list"></div>
+      </div>
+    </div>
+
+    <!-- Modal: Konfirmasi Hapus -->
+    <div id="modal-confirm" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-confirm-title" class="modal-title">Konfirmasi Hapus</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-message"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+        <button id="btn-confirm-ok" type="button" class="btn btn-danger">Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="./config.js"></script>
+  <script src="./js/api.js"></script>
+  <script src="./js/auth.js"></script>
+  <script src="./js/files.js"></script>
+  <script src="./js/notes.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

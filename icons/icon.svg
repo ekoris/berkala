@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="108" fill="#1E4D3B"/>
+  <!-- Folder body -->
+  <path d="M96 156 C96 138 110 124 128 124 L208 124 C220 124 230 130 236 140 L248 160 L384 160 C402 160 416 174 416 192 L416 356 C416 374 402 388 384 388 L128 388 C110 388 96 374 96 356 Z" fill="#F7F5F0"/>
+  <!-- Inner archival lines -->
+  <rect x="148" y="220" width="136" height="18" rx="9" fill="#1E4D3B" opacity="0.85"/>
+  <rect x="148" y="258" width="104" height="16" rx="8" fill="#1E4D3B" opacity="0.45"/>
+  <rect x="148" y="294" width="160" height="16" rx="8" fill="#1E4D3B" opacity="0.45"/>
+  <!-- Terracotta archival bookmark ribbon -->
+  <path d="M324 160 L372 160 L372 284 L348 264 L324 284 Z" fill="#B8502D"/>
+</svg>
