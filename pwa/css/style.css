@@ -2096,8 +2096,29 @@ select {
 }
 
 @media (max-width: 600px) {
+  .bills-summary-card {
+    padding: 12px;
+    margin-bottom: 10px;
+  }
+
+  .bills-progress-track {
+    margin-bottom: 10px;
+  }
+
   .bills-metrics {
-    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .bills-metric {
+    padding: 6px 8px;
+  }
+
+  .bills-metric-label {
+    font-size: 0.7rem;
+  }
+
+  .bills-metric-value {
+    font-size: 0.8125rem;
   }
 
   .bill-item {
