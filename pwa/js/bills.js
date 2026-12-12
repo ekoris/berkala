@@ -1,0 +1,741 @@
+/**
+ * BerKala - Pengelola Tagihan Bulanan (Data Master & Checklist Bulanan)
+ */
+(function (window) {
+  const BILLS_CACHE_PREFIX = 'berkala_bills_cache_v1_';
+  const MONTH_NAMES = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember'
+  ];
+
+  function getCurrentPeriod() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    return y + '-' + m;
+  }
+
+  function shiftPeriod(period, delta) {
+    const parts = String(period || getCurrentPeriod()).split('-');
+    const year = parseInt(parts[0], 10);
+    const month = parseInt(parts[1], 10) - 1;
+    const d = new Date(year, month + delta, 1);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+
+  function formatPeriodLabel(period) {
+    const parts = String(period || getCurrentPeriod()).split('-');
+    const year = parseInt(parts[0], 10);
+    const monthIdx = parseInt(parts[1], 10) - 1;
+    return (MONTH_NAMES[monthIdx] || parts[1]) + ' ' + year;
+  }
+
+  function formatRupiah(num) {
+    const val = Math.round(Number(num) || 0);
+    return 'Rp ' + val.toLocaleString('id-ID');
+  }
+
+  function formatShortDate(iso) {
+    if (!iso) return '';
+    try {
+      return new Date(iso).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short'
+      });
+    } catch (err) {
+      return '';
+    }
+  }
+
+  const state = {
+    period: getCurrentPeriod(),
+    items: [],
+    masters: [],
+    summary: {
+      totalCount: 0,
+      paidCount: 0,
+      unpaidCount: 0,
+      paidTotal: 0,
+      unpaidTotal: 0,
+      grandTotal: 0,
+      estimatedTotal: 0
+    },
+    filter: 'all',
+    editingMaster: null,
+    editingPaymentItem: null,
+    returnToManageAfterMasterEdit: false
+  };
+
+  function recomputeSummary() {
+    let paidCount = 0;
+    let paidTotal = 0;
+    let unpaidTotal = 0;
+    let estimatedTotal = 0;
+
+    state.items.forEach((item) => {
+      const est = Number(item.estimatedAmount) || 0;
+      const act = item.paid ? Number(item.actualAmount) || 0 : est;
+      estimatedTotal += est;
+      if (item.paid) {
+        paidCount++;
+        paidTotal += act;
+      } else {
+        unpaidTotal += est;
+      }
+    });
+
+    const totalCount = state.items.length;
+    state.summary = {
+      totalCount: totalCount,
+      paidCount: paidCount,
+      unpaidCount: totalCount - paidCount,
+      paidTotal: paidTotal,
+      unpaidTotal: unpaidTotal,
+      grandTotal: paidTotal + unpaidTotal,
+      estimatedTotal: estimatedTotal
+    };
+  }
+
+  function saveCache() {
+    try {
+      localStorage.setItem(
+        BILLS_CACHE_PREFIX + state.period,
+        JSON.stringify({
+          period: state.period,
+          items: state.items,
+          summary: state.summary,
+          masters: state.masters
+        })
+      );
+    } catch (err) {
+      // Abaikan quota penuh
+    }
+  }
+
+  function showState(mode, message) {
+    document.getElementById('bills-loading').hidden = mode !== 'loading';
+    document.getElementById('bills-error').hidden = mode !== 'error';
+    document.getElementById('bills-empty').hidden = mode !== 'empty';
+    document.getElementById('bills-list').hidden = mode !== 'content';
+    document.getElementById('bills-summary-card').hidden =
+      mode === 'loading' || mode === 'error';
+
+    if (mode === 'error' && message) {
+      document.getElementById('bills-error-msg').textContent = message;
+    }
+    if (mode === 'empty' && message) {
+      document.getElementById('bills-empty-msg').textContent = message;
+    }
+  }
+
+  function renderPeriodHeader() {
+    document.getElementById('bills-period-label').textContent = formatPeriodLabel(state.period);
+    document.getElementById('btn-bills-today').hidden = state.period === getCurrentPeriod();
+  }
+
+  function renderSummary() {
+    const s = state.summary;
+    const pct = s.totalCount > 0 ? Math.round((s.paidCount / s.totalCount) * 100) : 0;
+
+    document.getElementById('bills-progress-text').textContent =
+      s.paidCount + ' / ' + s.totalCount + ' Lunas';
+    document.getElementById('bills-progress-pct').textContent = pct + '%';
+    document.getElementById('bills-progress-fill').style.width = pct + '%';
+
+    document.getElementById('bills-paid-total').textContent = formatRupiah(s.paidTotal);
+    document.getElementById('bills-unpaid-total').textContent = formatRupiah(s.unpaidTotal);
+    document.getElementById('bills-grand-total').textContent = formatRupiah(s.grandTotal);
+  }
+
+  function renderFilterBar() {
+    const bar = document.getElementById('bills-filter-bar');
+    bar.innerHTML = '';
+
+    const filters = [
+      { key: 'all', label: 'Semua (' + state.summary.totalCount + ')' },
+      { key: 'unpaid', label: 'Belum Lunas (' + state.summary.unpaidCount + ')' },
+      { key: 'paid', label: 'Sudah Lunas (' + state.summary.paidCount + ')' }
+    ];
+
+    filters.forEach((f) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = state.filter === f.key ? 'label-chip active' : 'label-chip';
+      btn.textContent = f.label;
+      btn.addEventListener('click', () => {
+        state.filter = f.key;
+        renderFilterBar();
+        renderBillsList();
+      });
+      bar.appendChild(btn);
+    });
+  }
+
+  function isOverdue(item) {
+    if (item.paid || !item.dueDay) return false;
+    const currentPeriod = getCurrentPeriod();
+    if (state.period < currentPeriod) return true;
+    if (state.period > currentPeriod) return false;
+    const todayDay = new Date().getDate();
+    return todayDay > Number(item.dueDay);
+  }
+
+  function renderBillsList() {
+    const list = document.getElementById('bills-list');
+    list.innerHTML = '';
+
+    if (state.items.length === 0) {
+      document.getElementById('btn-empty-bill-master').hidden = false;
+      showState(
+        'empty',
+        'Belum ada master tagihan rutin. Tambahkan tagihan pertama Anda sekarang.'
+      );
+      return;
+    }
+
+    const filtered = state.items.filter((item) => {
+      if (state.filter === 'paid') return item.paid;
+      if (state.filter === 'unpaid') return !item.paid;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      document.getElementById('btn-empty-bill-master').hidden = true;
+      showState(
+        'empty',
+        state.filter === 'unpaid'
+          ? 'Semua tagihan bulan ini sudah lunas!'
+          : 'Belum ada tagihan yang ditandai lunas bulan ini.'
+      );
+      return;
+    }
+
+    filtered.forEach((item) => {
+      const row = document.createElement('article');
+      row.className = item.paid ? 'bill-item is-paid' : 'bill-item';
+
+      // Tombol centang
+      const checkBtn = document.createElement('button');
+      checkBtn.type = 'button';
+      checkBtn.className = item.paid ? 'bill-check-btn checked' : 'bill-check-btn';
+      checkBtn.setAttribute('aria-pressed', item.paid ? 'true' : 'false');
+      checkBtn.setAttribute(
+        'aria-label',
+        (item.paid ? 'Batalkan status lunas ' : 'Tandai lunas ') + item.name
+      );
+      checkBtn.innerHTML = item.paid
+        ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>'
+        : '';
+      checkBtn.addEventListener('click', () => quickTogglePaid(item));
+
+      // Bagian tengah: nama, kategori, meta
+      const info = document.createElement('div');
+      info.className = 'bill-info';
+
+      const titleRow = document.createElement('div');
+      titleRow.className = 'bill-title-row';
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'bill-name';
+      nameEl.textContent = item.name;
+      titleRow.appendChild(nameEl);
+
+      if (item.category) {
+        const catEl = document.createElement('span');
+        catEl.className = 'bill-cat-pill';
+        catEl.textContent = item.category;
+        titleRow.appendChild(catEl);
+      }
+
+      if (!item.isActive) {
+        const inactEl = document.createElement('span');
+        inactEl.className = 'bill-cat-pill inactive';
+        inactEl.textContent = 'Nonaktif';
+        titleRow.appendChild(inactEl);
+      }
+
+      info.appendChild(titleRow);
+
+      const metaRow = document.createElement('div');
+      metaRow.className = 'bill-meta-row';
+
+      if (item.dueDay) {
+        const dueEl = document.createElement('span');
+        const overdue = isOverdue(item);
+        dueEl.className = overdue ? 'bill-due-badge overdue' : 'bill-due-badge';
+        dueEl.textContent = overdue ? 'Lewat tgl ' + item.dueDay : 'Tgl ' + item.dueDay;
+        metaRow.appendChild(dueEl);
+      }
+
+      if (item.notes) {
+        const noteBtn = document.createElement('button');
+        noteBtn.type = 'button';
+        noteBtn.className = 'bill-copy-chip';
+        noteBtn.title = 'Ketuk untuk menyalin: ' + item.notes;
+        noteBtn.textContent = item.notes;
+        noteBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(item.notes);
+            window.BerKalaApp.showToast('Disalin: ' + item.notes);
+          } catch (err) {
+            window.BerKalaApp.showToast('Gagal menyalin catatan.', true);
+          }
+        });
+        metaRow.appendChild(noteBtn);
+      }
+
+      if (item.paid && (item.paidBy || item.paidAt)) {
+        const paidStamp = document.createElement('span');
+        paidStamp.className = 'bill-paid-stamp';
+        const parts = ['Lunas'];
+        if (item.paidBy) parts.push('oleh ' + item.paidBy);
+        if (item.paidAt) parts.push('(' + formatShortDate(item.paidAt) + ')');
+        paidStamp.textContent = parts.join(' ');
+        metaRow.appendChild(paidStamp);
+      }
+
+      if (item.paymentNote) {
+        const pNote = document.createElement('span');
+        pNote.className = 'bill-payment-note';
+        pNote.textContent = 'Catatan: ' + item.paymentNote;
+        metaRow.appendChild(pNote);
+      }
+
+      if (metaRow.childNodes.length > 0) {
+        info.appendChild(metaRow);
+      }
+
+      // Bagian kanan: nominal + tombol ubah detail pembayaran
+      const right = document.createElement('div');
+      right.className = 'bill-right';
+
+      const amountWrap = document.createElement('div');
+      amountWrap.className = 'bill-amount-wrap';
+
+      const displayAmount = item.paid ? item.actualAmount : item.estimatedAmount;
+      const amountEl = document.createElement('span');
+      amountEl.className = 'bill-amount';
+      amountEl.textContent = formatRupiah(displayAmount);
+      amountWrap.appendChild(amountEl);
+
+      if (
+        item.paid &&
+        item.estimatedAmount > 0 &&
+        Number(item.actualAmount) !== Number(item.estimatedAmount)
+      ) {
+        const estSub = document.createElement('span');
+        estSub.className = 'bill-amount-sub';
+        estSub.textContent = 'Est. ' + formatRupiah(item.estimatedAmount);
+        amountWrap.appendChild(estSub);
+      }
+
+      const editPayBtn = document.createElement('button');
+      editPayBtn.type = 'button';
+      editPayBtn.className = 'note-icon-btn';
+      editPayBtn.title = 'Ubah nominal atau catatan pembayaran';
+      editPayBtn.setAttribute('aria-label', 'Detail pembayaran ' + item.name);
+      editPayBtn.innerHTML =
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
+      editPayBtn.addEventListener('click', () => openPaymentModal(item));
+
+      right.append(amountWrap, editPayBtn);
+      row.append(checkBtn, info, right);
+      list.appendChild(row);
+    });
+
+    showState('content');
+  }
+
+  async function loadBills() {
+    renderPeriodHeader();
+    let hasCache = false;
+
+    try {
+      const cached = JSON.parse(
+        localStorage.getItem(BILLS_CACHE_PREFIX + state.period) || 'null'
+      );
+      if (cached && Array.isArray(cached.items)) {
+        state.items = cached.items;
+        state.masters = cached.masters || [];
+        recomputeSummary();
+        renderSummary();
+        renderFilterBar();
+        renderBillsList();
+        hasCache = true;
+      }
+    } catch (err) {
+      // Abaikan cache korup
+    }
+
+    if (!hasCache) {
+      showState('loading');
+    }
+
+    try {
+      const data = await window.BerKalaApi.callApi('getMonthlyBills', {
+        period: state.period
+      });
+      state.items = data.items || [];
+      state.masters = data.masters || [];
+      recomputeSummary();
+      saveCache();
+      renderSummary();
+      renderFilterBar();
+      renderBillsList();
+    } catch (err) {
+      if (!hasCache) {
+        showState('error', err.message || 'Gagal memuat tagihan bulanan.');
+      } else {
+        window.BerKalaApp.showToast(err.message || 'Gagal menyegarkan data tagihan.', true);
+      }
+    }
+  }
+
+  async function quickTogglePaid(item) {
+    const prevState = {
+      paid: item.paid,
+      actualAmount: item.actualAmount,
+      paidAt: item.paidAt,
+      paidBy: item.paidBy
+    };
+
+    const nextPaid = !item.paid;
+    const nextAmount = nextPaid
+      ? Number(item.actualAmount || item.estimatedAmount || 0)
+      : Number(item.estimatedAmount || 0);
+
+    item.paid = nextPaid;
+    item.actualAmount = nextAmount;
+    if (!nextPaid) {
+      item.paidAt = '';
+      item.paidBy = '';
+    }
+    recomputeSummary();
+    renderSummary();
+    renderFilterBar();
+    renderBillsList();
+
+    try {
+      const res = await window.BerKalaApi.callApi('toggleBillPayment', {
+        billId: item.id,
+        period: state.period,
+        paid: nextPaid,
+        actualAmount: nextAmount
+      });
+      item.paid = Boolean(res.paid);
+      item.actualAmount = Number(res.actualAmount) || 0;
+      item.paidAt = res.paidAt || '';
+      item.paidBy = res.paidBy || '';
+      item.paymentNote = res.note || '';
+      recomputeSummary();
+      saveCache();
+      renderSummary();
+      renderFilterBar();
+      renderBillsList();
+    } catch (err) {
+      item.paid = prevState.paid;
+      item.actualAmount = prevState.actualAmount;
+      item.paidAt = prevState.paidAt;
+      item.paidBy = prevState.paidBy;
+      recomputeSummary();
+      renderSummary();
+      renderFilterBar();
+      renderBillsList();
+      window.BerKalaApp.showToast(err.message || 'Gagal memperbarui status tagihan.', true);
+    }
+  }
+
+  /* ---- Modal: Detail Pembayaran ---- */
+  function openPaymentModal(item) {
+    state.editingPaymentItem = item;
+    document.getElementById('modal-bill-payment-title').textContent = item.name;
+    document.getElementById('bill-pay-subtitle').textContent =
+      'Periode ' +
+      formatPeriodLabel(state.period) +
+      (item.estimatedAmount > 0 ? ' • Estimasi: ' + formatRupiah(item.estimatedAmount) : '');
+
+    document.getElementById('bill-pay-paid').checked = Boolean(item.paid);
+    document.getElementById('bill-pay-amount').value =
+      item.paid ? item.actualAmount : item.estimatedAmount || 0;
+    document.getElementById('bill-pay-note').value = item.paymentNote || '';
+
+    window.BerKalaApp.openModal('modal-bill-payment');
+    document.getElementById('bill-pay-amount').focus();
+  }
+
+  async function submitBillPayment(e) {
+    e.preventDefault();
+    if (!state.editingPaymentItem) return;
+
+    const paid = document.getElementById('bill-pay-paid').checked;
+    const actualAmount = Number(document.getElementById('bill-pay-amount').value || 0);
+    const note = document.getElementById('bill-pay-note').value.trim();
+
+    if (isNaN(actualAmount) || actualAmount < 0) {
+      window.BerKalaApp.showToast('Nominal pembayaran tidak valid.', true);
+      return;
+    }
+
+    const btn = document.getElementById('btn-submit-bill-payment');
+    btn.disabled = true;
+
+    try {
+      await window.BerKalaApi.callApi('toggleBillPayment', {
+        billId: state.editingPaymentItem.id,
+        period: state.period,
+        paid: paid,
+        actualAmount: actualAmount,
+        note: note
+      });
+      window.BerKalaApp.closeModal();
+      window.BerKalaApp.showToast('Pembayaran tagihan disimpan.');
+      await loadBills();
+    } catch (err) {
+      window.BerKalaApp.showToast(err.message || 'Gagal menyimpan pembayaran.', true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  /* ---- Modal: Tambah / Edit Master Tagihan ---- */
+  function openBillMasterModal(master, fromManageModal) {
+    state.editingMaster = master || null;
+    state.returnToManageAfterMasterEdit = Boolean(fromManageModal);
+
+    document.getElementById('modal-bill-master-title').textContent = master
+      ? 'Ubah Master Tagihan'
+      : 'Tambah Master Tagihan';
+    document.getElementById('bill-master-name').value = master ? master.name : '';
+    document.getElementById('bill-master-category').value = master
+      ? master.category || 'Utilitas'
+      : 'Utilitas';
+    document.getElementById('bill-master-amount').value =
+      master && master.estimatedAmount > 0 ? master.estimatedAmount : '';
+    document.getElementById('bill-master-due-day').value =
+      master && master.dueDay ? master.dueDay : '';
+    document.getElementById('bill-master-notes').value = master ? master.notes || '' : '';
+
+    const activeWrap = document.getElementById('bill-master-active-wrap');
+    activeWrap.hidden = !master;
+    document.getElementById('bill-master-active').checked = master
+      ? Boolean(master.isActive)
+      : true;
+
+    window.BerKalaApp.openModal('modal-bill-master');
+    document.getElementById('bill-master-name').focus();
+  }
+
+  async function submitBillMaster(e) {
+    e.preventDefault();
+    const name = document.getElementById('bill-master-name').value.trim();
+    const category = document.getElementById('bill-master-category').value;
+    const amountRaw = document.getElementById('bill-master-amount').value.trim();
+    const dueDayRaw = document.getElementById('bill-master-due-day').value.trim();
+    const notes = document.getElementById('bill-master-notes').value.trim();
+    const isActive = document.getElementById('bill-master-active').checked;
+
+    if (!name) {
+      window.BerKalaApp.showToast('Nama tagihan wajib diisi.', true);
+      return;
+    }
+
+    const estimatedAmount = amountRaw === '' ? 0 : Math.round(Number(amountRaw));
+    if (isNaN(estimatedAmount) || estimatedAmount < 0) {
+      window.BerKalaApp.showToast('Estimasi nominal tidak valid.', true);
+      return;
+    }
+
+    let dueDay = '';
+    if (dueDayRaw !== '') {
+      const parsedDay = Math.round(Number(dueDayRaw));
+      if (isNaN(parsedDay) || parsedDay < 1 || parsedDay > 31) {
+        window.BerKalaApp.showToast('Tanggal jatuh tempo harus antara 1 sampai 31.', true);
+        return;
+      }
+      dueDay = parsedDay;
+    }
+
+    const btn = document.getElementById('btn-submit-bill-master');
+    btn.disabled = true;
+
+    try {
+      const payload = {
+        name: name,
+        category: category,
+        estimatedAmount: estimatedAmount,
+        dueDay: dueDay,
+        notes: notes
+      };
+
+      if (state.editingMaster) {
+        payload.id = state.editingMaster.id;
+        payload.isActive = isActive;
+        await window.BerKalaApi.callApi('updateBillMaster', payload);
+        window.BerKalaApp.showToast('Master tagihan diperbarui.');
+      } else {
+        await window.BerKalaApi.callApi('createBillMaster', payload);
+        window.BerKalaApp.showToast('Master tagihan baru ditambahkan.');
+      }
+
+      const reopenManage = state.returnToManageAfterMasterEdit;
+      state.returnToManageAfterMasterEdit = false;
+      window.BerKalaApp.closeModal();
+      await loadBills();
+      if (reopenManage) {
+        openManageMastersModal();
+      }
+    } catch (err) {
+      window.BerKalaApp.showToast(err.message || 'Gagal menyimpan master tagihan.', true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  /* ---- Modal: Kelola Data Master ---- */
+  function renderManageMastersList() {
+    const list = document.getElementById('bills-manage-list');
+    list.innerHTML = '';
+
+    if (state.masters.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'muted-note';
+      p.textContent = 'Belum ada master tagihan tersimpan.';
+      list.appendChild(p);
+      return;
+    }
+
+    state.masters.forEach((m) => {
+      const row = document.createElement('div');
+      row.className = m.isActive ? 'bill-manage-row' : 'bill-manage-row is-inactive';
+
+      const left = document.createElement('div');
+      left.className = 'bill-manage-info';
+
+      const head = document.createElement('div');
+      head.className = 'bill-title-row';
+
+      const title = document.createElement('strong');
+      title.textContent = m.name;
+      head.appendChild(title);
+
+      const statusBadge = document.createElement('span');
+      statusBadge.className = m.isActive ? 'status-badge active' : 'status-badge inactive';
+      statusBadge.textContent = m.isActive ? 'Aktif' : 'Nonaktif';
+      head.appendChild(statusBadge);
+
+      const meta = document.createElement('span');
+      meta.className = 'muted-note';
+      const metaParts = [m.category || 'Utilitas', formatRupiah(m.estimatedAmount)];
+      if (m.dueDay) metaParts.push('Jatuh tempo tgl ' + m.dueDay);
+      if (m.notes) metaParts.push(m.notes);
+      meta.textContent = metaParts.join(' • ');
+
+      left.append(head, meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'bill-manage-actions';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'mini-action';
+      editBtn.textContent = 'Ubah';
+      editBtn.addEventListener('click', () => openBillMasterModal(m, true));
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'mini-action';
+      toggleBtn.textContent = m.isActive ? 'Nonaktifkan' : 'Aktifkan';
+      toggleBtn.addEventListener('click', async () => {
+        toggleBtn.disabled = true;
+        try {
+          await window.BerKalaApi.callApi('updateBillMaster', {
+            id: m.id,
+            isActive: !m.isActive
+          });
+          window.BerKalaApp.showToast(
+            m.isActive ? '"' + m.name + '" dinonaktifkan.' : '"' + m.name + '" diaktifkan.'
+          );
+          await loadBills();
+          renderManageMastersList();
+        } catch (err) {
+          window.BerKalaApp.showToast(err.message || 'Gagal mengubah status tagihan.', true);
+          toggleBtn.disabled = false;
+        }
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'mini-action danger';
+      delBtn.textContent = 'Hapus';
+      delBtn.addEventListener('click', () => {
+        window.BerKalaApp.openConfirm(
+          'Hapus master tagihan "' +
+            m.name +
+            '" beserta seluruh riwayat pembayarannya secara permanen?',
+          async () => {
+            await window.BerKalaApi.callApi('deleteBillMaster', { id: m.id });
+            window.BerKalaApp.showToast('Master tagihan "' + m.name + '" dihapus.');
+            await loadBills();
+            openManageMastersModal();
+          }
+        );
+      });
+
+      actions.append(editBtn, toggleBtn, delBtn);
+      row.append(left, actions);
+      list.appendChild(row);
+    });
+  }
+
+  function openManageMastersModal() {
+    renderManageMastersList();
+    window.BerKalaApp.openModal('modal-bills-manage');
+  }
+
+  function bindEvents() {
+    document.getElementById('btn-bills-prev-month').addEventListener('click', () => {
+      state.period = shiftPeriod(state.period, -1);
+      loadBills();
+    });
+    document.getElementById('btn-bills-next-month').addEventListener('click', () => {
+      state.period = shiftPeriod(state.period, 1);
+      loadBills();
+    });
+    document.getElementById('btn-bills-today').addEventListener('click', () => {
+      state.period = getCurrentPeriod();
+      loadBills();
+    });
+    document.getElementById('btn-bills-retry').addEventListener('click', loadBills);
+
+    document
+      .getElementById('btn-new-bill-master')
+      .addEventListener('click', () => openBillMasterModal(null, false));
+    document
+      .getElementById('btn-empty-bill-master')
+      .addEventListener('click', () => openBillMasterModal(null, false));
+    document
+      .getElementById('btn-manage-bills-master')
+      .addEventListener('click', openManageMastersModal);
+    document
+      .getElementById('btn-manage-add-bill')
+      .addEventListener('click', () => openBillMasterModal(null, true));
+
+    document.getElementById('form-bill-master').addEventListener('submit', submitBillMaster);
+    document.getElementById('form-bill-payment').addEventListener('submit', submitBillPayment);
+  }
+
+  window.BerKalaBills = {
+    bindEvents: bindEvents,
+    loadInitial: loadBills
+  };
+})(window);

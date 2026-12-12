@@ -9,11 +9,13 @@
   let pendingConfirmAction = null;
   let deferredInstallPrompt = null;
   let notesLoadedOnce = false;
+  let billsLoadedOnce = false;
   let familyLoadedOnce = false;
 
   const TAB_TITLES = {
     files: 'Berkas Keluarga',
     notes: 'Catatan Keluarga',
+    bills: 'Tagihan Bulanan',
     family: 'Manajemen Keluarga',
     settings: 'Pengaturan'
   };
@@ -97,6 +99,11 @@
     if (tabName === 'notes' && !notesLoadedOnce) {
       notesLoadedOnce = true;
       window.BerKalaNotes.loadInitial();
+    }
+
+    if (tabName === 'bills' && !billsLoadedOnce) {
+      billsLoadedOnce = true;
+      window.BerKalaBills.loadInitial();
     }
 
     if (tabName === 'family' && !familyLoadedOnce) {
@@ -218,11 +225,13 @@
 
     document.getElementById('btn-topbar-logout').addEventListener('click', () => {
       notesLoadedOnce = false;
+      billsLoadedOnce = false;
       familyLoadedOnce = false;
       window.BerKalaAuth.signOut();
     });
     document.getElementById('btn-settings-logout').addEventListener('click', () => {
       notesLoadedOnce = false;
+      billsLoadedOnce = false;
       familyLoadedOnce = false;
       window.BerKalaAuth.signOut();
     });
@@ -365,6 +374,7 @@
     bindGlobalEvents();
     window.BerKalaFiles.bindEvents();
     window.BerKalaNotes.bindEvents();
+    window.BerKalaBills.bindEvents();
     window.BerKalaFamily.bindEvents();
 
     const authenticated = await window.BerKalaAuth.init({

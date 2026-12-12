@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.5.2">
+  <link rel="stylesheet" href="./css/style.css?v=1.6.0">
 </head>
 <body>
   <!-- Gate: Setup Awal / Login Google -->
@@ -95,6 +95,14 @@
             <line x1="8" y1="17" x2="13" y2="17"/>
           </svg>
           <span>Catatan</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="bills">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+            <rect x="9" y="3" width="6" height="4" rx="1"/>
+            <path d="M9 14l2 2 4-4"/>
+          </svg>
+          <span>Tagihan</span>
         </button>
         <button type="button" class="nav-item" data-tab="family">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -256,6 +264,75 @@
           <div id="notes-grid" class="notes-grid" hidden></div>
         </section>
 
+        <!-- TAB 3: TAGIHAN BULANAN (GOOGLE SHEETS) -->
+        <section id="view-bills" class="tab-view" hidden>
+          <div class="bills-header">
+            <div class="bills-period-nav" aria-label="Pilih Bulan Tagihan">
+              <button id="btn-bills-prev-month" type="button" class="icon-btn" aria-label="Bulan sebelumnya" title="Bulan sebelumnya">
+                <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6"/>
+                </svg>
+              </button>
+              <div class="bills-period-center">
+                <h2 id="bills-period-label" class="bills-period-label">-</h2>
+                <button id="btn-bills-today" type="button" class="btn-link-sm" hidden>Ke Bulan Ini</button>
+              </div>
+              <button id="btn-bills-next-month" type="button" class="icon-btn" aria-label="Bulan berikutnya" title="Bulan berikutnya">
+                <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <polyline points="9 18 15 12 9 6"/>
+                </svg>
+              </button>
+            </div>
+            <div class="toolbar-actions">
+              <button id="btn-manage-bills-master" type="button" class="btn btn-secondary">Master Tagihan</button>
+              <button id="btn-new-bill-master" type="button" class="btn btn-primary">+ Tagihan</button>
+            </div>
+          </div>
+
+          <!-- Ringkasan Bulan Ini -->
+          <div id="bills-summary-card" class="bills-summary-card" hidden>
+            <div class="bills-summary-top">
+              <span id="bills-progress-text" class="bills-progress-text">0 / 0 Lunas</span>
+              <span id="bills-progress-pct" class="bills-progress-pct">0%</span>
+            </div>
+            <div class="bills-progress-track" aria-hidden="true">
+              <div id="bills-progress-fill" class="bills-progress-fill" style="width: 0%;"></div>
+            </div>
+            <div class="bills-metrics">
+              <div class="bills-metric">
+                <span class="bills-metric-label">Sudah Dibayar</span>
+                <strong id="bills-paid-total" class="bills-metric-value metric-paid">Rp 0</strong>
+              </div>
+              <div class="bills-metric">
+                <span class="bills-metric-label">Belum Dibayar</span>
+                <strong id="bills-unpaid-total" class="bills-metric-value metric-unpaid">Rp 0</strong>
+              </div>
+              <div class="bills-metric">
+                <span class="bills-metric-label">Total Bulan Ini</span>
+                <strong id="bills-grand-total" class="bills-metric-value">Rp 0</strong>
+              </div>
+            </div>
+          </div>
+
+          <div id="bills-filter-bar" class="label-filter-bar" role="tablist" aria-label="Filter status tagihan"></div>
+
+          <!-- State Loading / Error / Empty -->
+          <div id="bills-loading" class="state-box" hidden>
+            <div class="spinner" aria-hidden="true"></div>
+            <p>Memuat daftar tagihan bulanan...</p>
+          </div>
+          <div id="bills-error" class="state-box state-error" hidden>
+            <p id="bills-error-msg">Gagal memuat daftar tagihan.</p>
+            <button id="btn-bills-retry" type="button" class="btn btn-secondary">Coba Lagi</button>
+          </div>
+          <div id="bills-empty" class="state-box" hidden>
+            <p id="bills-empty-msg">Belum ada master tagihan rutin. Tambahkan tagihan pertama Anda.</p>
+            <button id="btn-empty-bill-master" type="button" class="btn btn-primary">+ Tambah Tagihan</button>
+          </div>
+
+          <div id="bills-list" class="bills-list" hidden></div>
+        </section>
+
         <!-- TAB 3: MANAJEMEN KELUARGA -->
         <section id="view-family" class="tab-view" hidden>
           <div class="family-toolbar">
@@ -381,6 +458,14 @@
           <line x1="8" y1="17" x2="13" y2="17"/>
         </svg>
         <span>Catatan</span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-tab="bills">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+          <rect x="9" y="3" width="6" height="4" rx="1"/>
+          <path d="M9 14l2 2 4-4"/>
+        </svg>
+        <span>Tagihan</span>
       </button>
       <button type="button" class="bottom-nav-item" data-tab="family">
         <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -648,6 +733,95 @@
       </div>
     </div>
 
+    <!-- Modal: Tambah / Ubah Master Tagihan -->
+    <div id="modal-bill-master" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-bill-master-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-bill-master-title" class="modal-title">Tambah Master Tagihan</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <form id="form-bill-master" class="modal-body stack-form">
+        <div class="field">
+          <label for="bill-master-name">Nama Tagihan</label>
+          <input id="bill-master-name" type="text" required placeholder="Contoh: Listrik PLN, WiFi Biznet, IPL">
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="bill-master-category">Kategori</label>
+            <select id="bill-master-category">
+              <option value="Utilitas">Utilitas</option>
+              <option value="Rumah">Rumah</option>
+              <option value="Pendidikan">Pendidikan</option>
+              <option value="Cicilan">Cicilan</option>
+              <option value="Langganan">Langganan</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="bill-master-due-day">Jatuh Tempo (Tgl)</label>
+            <input id="bill-master-due-day" type="number" min="1" max="31" placeholder="1 - 31 (opsional)">
+          </div>
+        </div>
+        <div class="field">
+          <label for="bill-master-amount">Estimasi Nominal (Rp)</label>
+          <input id="bill-master-amount" type="number" min="0" step="1" placeholder="Contoh: 350000">
+        </div>
+        <div class="field">
+          <label for="bill-master-notes">No. Pelanggan / Catatan (opsional)</label>
+          <input id="bill-master-notes" type="text" placeholder="Contoh: ID Pel 5382910293 atau BCA VA ...">
+        </div>
+        <label id="bill-master-active-wrap" class="checkbox-row" hidden>
+          <input id="bill-master-active" type="checkbox" checked>
+          <span>Tagihan ini aktif setiap bulan</span>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+          <button id="btn-submit-bill-master" type="submit" class="btn btn-primary">Simpan Tagihan</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Modal: Kelola Data Master Tagihan -->
+    <div id="modal-bills-manage" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="modal-bills-manage-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-bills-manage-title" class="modal-title">Kelola Master Tagihan</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <div class="modal-body stack-form">
+        <div class="bills-manage-toolbar">
+          <p class="muted-note">Daftar tagihan rutin bulanan keluarga. Nonaktifkan tagihan jika sudah tidak dipakai agar riwayat bulan lalu tetap aman.</p>
+          <button id="btn-manage-add-bill" type="button" class="btn btn-primary btn-sm">+ Tambah</button>
+        </div>
+        <div id="bills-manage-list" class="bills-manage-list"></div>
+      </div>
+    </div>
+
+    <!-- Modal: Detail Pembayaran Bulan Ini -->
+    <div id="modal-bill-payment" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-bill-payment-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-bill-payment-title" class="modal-title">Detail Pembayaran</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <form id="form-bill-payment" class="modal-body stack-form">
+        <p id="bill-pay-subtitle" class="muted-note"></p>
+        <label class="checkbox-row">
+          <input id="bill-pay-paid" type="checkbox">
+          <span>Sudah dibayar (Lunas)</span>
+        </label>
+        <div class="field">
+          <label for="bill-pay-amount">Nominal Aktual Dibayar (Rp)</label>
+          <input id="bill-pay-amount" type="number" min="0" step="1" required>
+        </div>
+        <div class="field">
+          <label for="bill-pay-note">Catatan Pembayaran (opsional)</label>
+          <input id="bill-pay-note" type="text" placeholder="Contoh: Bayar via m-BCA / sudah termasuk admin">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+          <button id="btn-submit-bill-payment" type="submit" class="btn btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+
     <!-- Modal: Konfirmasi Hapus -->
     <div id="modal-confirm" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title" hidden>
       <div class="modal-header">
@@ -667,12 +841,13 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.5.2"></script>
-  <script src="./js/api.js?v=1.5.2"></script>
-  <script src="./js/auth.js?v=1.5.2"></script>
-  <script src="./js/files.js?v=1.5.2"></script>
-  <script src="./js/notes.js?v=1.5.2"></script>
-  <script src="./js/family.js?v=1.5.2"></script>
-  <script src="./js/app.js?v=1.5.2"></script>
+  <script src="./config.js?v=1.6.0"></script>
+  <script src="./js/api.js?v=1.6.0"></script>
+  <script src="./js/auth.js?v=1.6.0"></script>
+  <script src="./js/files.js?v=1.6.0"></script>
+  <script src="./js/notes.js?v=1.6.0"></script>
+  <script src="./js/bills.js?v=1.6.0"></script>
+  <script src="./js/family.js?v=1.6.0"></script>
+  <script src="./js/app.js?v=1.6.0"></script>
 </body>
 </html>

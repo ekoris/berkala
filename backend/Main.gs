@@ -18,7 +18,7 @@ function doGet() {
   return jsonResponse_({
     ok: true,
     app: 'BerKala',
-    version: '1.5.1',
+    version: '1.6.0',
     configured: configured
   });
 }
@@ -138,6 +138,23 @@ function doPost(e) {
         break;
       case 'deleteLabel':
         data = deleteLabel(payload.id);
+        break;
+
+      // Tagihan Bulanan
+      case 'getMonthlyBills':
+        data = getMonthlyBills(payload.period || '');
+        break;
+      case 'createBillMaster':
+        data = createBillMaster(payload, user.name);
+        break;
+      case 'updateBillMaster':
+        data = updateBillMaster(payload.id, payload, user.name);
+        break;
+      case 'deleteBillMaster':
+        data = deleteBillMaster(payload.id);
+        break;
+      case 'toggleBillPayment':
+        data = toggleBillPayment(payload, user.name);
         break;
 
       default:
