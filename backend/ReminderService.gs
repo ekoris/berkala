@@ -1,0 +1,426 @@
+/**
+ * BerKala - Pengingat Tagihan Bulanan Otomatis via WhatsApp (Whatsmeo Gateway)
+ * Menggunakan Google Apps Script Time-driven Trigger.
+ */
+
+var BILL_REMINDER_CONFIG_KEY = 'BILL_REMINDER_CONFIG';
+var DEFAULT_WA_BASE_URL = 'https://service-wa.lingkara.my.id';
+var REMINDER_HANDLER_NAME = 'runDailyBillReminder';
+
+function getDefaultReminderConfig_() {
+  return {
+    enabled: false,
+    waBaseUrl: DEFAULT_WA_BASE_URL,
+    targetType: 'phone',
+    target: '',
+    sendHour: 8,
+    daysBefore: [3, 1, 0],
+    includeOverdue: true,
+    includeMonthlyStart: true,
+    lastSentDate: '',
+    lastResult: ''
+  };
+}
+
+function readReminderConfig_() {
+  var props = PropertiesService.getScriptProperties();
+  var raw = props.getProperty(BILL_REMINDER_CONFIG_KEY);
+  var defaults = getDefaultReminderConfig_();
+  if (!raw) {
+    return defaults;
+  }
+  try {
+    var parsed = JSON.parse(raw);
+    return {
+      enabled: Boolean(parsed.enabled),
+      waBaseUrl: String(parsed.waBaseUrl || DEFAULT_WA_BASE_URL).trim().replace(/\/+$/, ''),
+      targetType: parsed.targetType === 'group' ? 'group' : 'phone',
+      target: String(parsed.target || '').trim(),
+      sendHour:
+        parsed.sendHour !== undefined && !isNaN(Number(parsed.sendHour))
+          ? Math.max(0, Math.min(23, Math.round(Number(parsed.sendHour))))
+          : 8,
+      daysBefore:
+        Array.isArray(parsed.daysBefore) && parsed.daysBefore.length > 0
+          ? parsed.daysBefore.map(Number)
+          : [3, 1, 0],
+      includeOverdue:
+        parsed.includeOverdue === undefined ? true : Boolean(parsed.includeOverdue),
+      includeMonthlyStart:
+        parsed.includeMonthlyStart === undefined ? true : Boolean(parsed.includeMonthlyStart),
+      lastSentDate: String(parsed.lastSentDate || ''),
+      lastResult: String(parsed.lastResult || '')
+    };
+  } catch (err) {
+    return defaults;
+  }
+}
+
+function writeReminderConfig_(cfg) {
+  PropertiesService.getScriptProperties().setProperty(
+    BILL_REMINDER_CONFIG_KEY,
+    JSON.stringify(cfg)
+  );
+}
+
+function formatRupiahServer_(num) {
+  var val = Math.round(Number(num) || 0);
+  return 'Rp ' + val.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function isReminderTriggerActive_() {
+  try {
+    var triggers = ScriptApp.getProjectTriggers();
+    return triggers.some(function (t) {
+      return t.getHandlerFunction() === REMINDER_HANDLER_NAME;
+    });
+  } catch (err) {
+    return false;
+  }
+}
+
+function syncReminderTrigger_(cfg) {
+  var triggers = ScriptApp.getProjectTriggers();
+  triggers.forEach(function (t) {
+    if (t.getHandlerFunction() === REMINDER_HANDLER_NAME) {
+      ScriptApp.deleteTrigger(t);
+    }
+  });
+
+  if (cfg.enabled) {
+    ScriptApp.newTrigger(REMINDER_HANDLER_NAME)
+      .timeBased()
+      .everyDays(1)
+      .atHour(cfg.sendHour)
+      .inTimezone('Asia/Jakarta')
+      .create();
+  }
+}
+
+function sendWaMessage_(waBaseUrl, targetType, target, message) {
+  var baseUrl = String(waBaseUrl || DEFAULT_WA_BASE_URL).trim().replace(/\/+$/, '');
+  var cleanTarget = String(target || '').trim();
+  if (!cleanTarget) {
+    throw new Error('Nomor WhatsApp atau Group ID tujuan wajib diisi.');
+  }
+
+  var isGroup = targetType === 'group' || cleanTarget.indexOf('@g.us') !== -1;
+  if (isGroup) {
+    var groupUrl = baseUrl + '/api/send/group';
+    var groupRes = UrlFetchApp.fetch(groupUrl, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({
+        group_id: cleanTarget,
+        message: message
+      }),
+      muteHttpExceptions: true
+    });
+    parseWaResponse_(groupRes);
+    return;
+  }
+
+  var phones = cleanTarget
+    .split(',')
+    .map(function (p) {
+      return p.trim();
+    })
+    .filter(Boolean);
+
+  if (phones.length === 0) {
+    throw new Error('Nomor WhatsApp tujuan tidak valid.');
+  }
+
+  var textUrl = baseUrl + '/api/send/text';
+  phones.forEach(function (phone) {
+    var res = UrlFetchApp.fetch(textUrl, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({
+        phone: phone,
+        message: message
+      }),
+      muteHttpExceptions: true
+    });
+    parseWaResponse_(res);
+  });
+}
+
+function parseWaResponse_(res) {
+  var code = res.getResponseCode();
+  var text = res.getContentText() || '';
+  var parsed = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch (err) {
+    parsed = null;
+  }
+
+  if (code < 200 || code >= 300 || (parsed && parsed.success === false)) {
+    var errMsg =
+      (parsed && (parsed.error || parsed.message)) ||
+      'HTTP ' + code + (text ? ': ' + text.slice(0, 120) : '');
+    throw new Error('Gagal mengirim WhatsApp: ' + errMsg);
+  }
+}
+
+function buildBillReminderMessage_(cfg, isTest) {
+  var now = new Date();
+  var tz = 'Asia/Jakarta';
+  var period = Utilities.formatDate(now, tz, 'yyyy-MM');
+  var todayDay = parseInt(Utilities.formatDate(now, tz, 'd'), 10);
+
+  var data = getMonthlyBills(period);
+  var unpaidItems = (data.items || []).filter(function (item) {
+    return !item.paid;
+  });
+
+  var overdueList = [];
+  var upcomingList = [];
+  var otherList = [];
+
+  unpaidItems.forEach(function (item) {
+    if (item.dueDay) {
+      var diff = Number(item.dueDay) - todayDay;
+      if (diff < 0 && cfg.includeOverdue) {
+        overdueList.push(item);
+      } else if (cfg.daysBefore.indexOf(diff) !== -1) {
+        upcomingList.push({ item: item, diff: diff });
+      } else {
+        otherList.push(item);
+      }
+    } else {
+      otherList.push(item);
+    }
+  });
+
+  var isMonthlyStart = todayDay === 1 && cfg.includeMonthlyStart && unpaidItems.length > 0;
+  var hasAlertItems = overdueList.length > 0 || upcomingList.length > 0 || isMonthlyStart;
+
+  if (!hasAlertItems && !isTest) {
+    return '';
+  }
+
+  var lines = [];
+  if (isTest) {
+    lines.push('*[TES] Pengingat Tagihan BerKala*');
+  } else {
+    lines.push('*Pengingat Tagihan BerKala*');
+  }
+  lines.push('Periode: ' + period + ' (Tgl ' + todayDay + ')');
+  lines.push('');
+
+  if (overdueList.length > 0) {
+    lines.push('*Lewat Jatuh Tempo:*');
+    overdueList.forEach(function (item) {
+      lines.push(
+        '• ' +
+          item.name +
+          ' (Tgl ' +
+          item.dueDay +
+          ') — ' +
+          formatRupiahServer_(item.estimatedAmount)
+      );
+    });
+    lines.push('');
+  }
+
+  if (upcomingList.length > 0) {
+    lines.push('*Mendekati / Jatuh Tempo:*');
+    upcomingList.forEach(function (entry) {
+      var label = entry.diff === 0 ? 'Hari ini' : 'H-' + entry.diff + ' (Tgl ' + entry.item.dueDay + ')';
+      lines.push(
+        '• ' +
+          entry.item.name +
+          ' (' +
+          label +
+          ') — ' +
+          formatRupiahServer_(entry.item.estimatedAmount)
+      );
+    });
+    lines.push('');
+  }
+
+  if ((isMonthlyStart || (isTest && overdueList.length === 0 && upcomingList.length === 0)) && unpaidItems.length > 0) {
+    lines.push('*Daftar Tagihan Belum Lunas:*');
+    unpaidItems.forEach(function (item) {
+      var dueText = item.dueDay ? ' (Tgl ' + item.dueDay + ')' : '';
+      lines.push('• ' + item.name + dueText + ' — ' + formatRupiahServer_(item.estimatedAmount));
+    });
+    lines.push('');
+  }
+
+  if (unpaidItems.length === 0 && isTest) {
+    lines.push('Semua tagihan bulan ' + period + ' sudah berstatus *Lunas* (' + data.summary.paidCount + '/' + data.summary.totalCount + ').');
+    lines.push('');
+  } else {
+    lines.push(
+      'Status bulan ini: ' +
+        data.summary.paidCount +
+        '/' +
+        data.summary.totalCount +
+        ' lunas | Sisa: *' +
+        formatRupiahServer_(data.summary.unpaidTotal) +
+        '*'
+    );
+  }
+
+  lines.push('Cek & centang di: https://ekoris.github.io/berkala/');
+  return lines.join('\n');
+}
+
+/**
+ * Jalankan fungsi ini 1x secara manual di Editor Google Apps Script
+ * untuk menyetujui izin UrlFetchApp dan ScriptApp Triggers.
+ */
+function authorizeReminderScopes() {
+  var cfg = readReminderConfig_();
+  var res = UrlFetchApp.fetch(cfg.waBaseUrl + '/status', { muteHttpExceptions: true });
+  var triggers = ScriptApp.getProjectTriggers();
+  Logger.log('WA Gateway HTTP ' + res.getResponseCode() + ': ' + res.getContentText());
+  Logger.log('Jumlah trigger aktif: ' + triggers.length);
+  return {
+    waStatusCode: res.getResponseCode(),
+    triggerCount: triggers.length
+  };
+}
+
+function getReminderConfig() {
+  var cfg = readReminderConfig_();
+  return {
+    config: cfg,
+    triggerActive: isReminderTriggerActive_()
+  };
+}
+
+function saveReminderConfig(payload) {
+  var p = payload || {};
+  var enabled = Boolean(p.enabled);
+  var targetType = p.targetType === 'group' ? 'group' : 'phone';
+  var target = String(p.target || '').trim();
+  var waBaseUrl = String(p.waBaseUrl || DEFAULT_WA_BASE_URL).trim().replace(/\/+$/, '');
+  var sendHour =
+    p.sendHour !== undefined && !isNaN(Number(p.sendHour))
+      ? Math.max(0, Math.min(23, Math.round(Number(p.sendHour))))
+      : 8;
+
+  if (!waBaseUrl) {
+    waBaseUrl = DEFAULT_WA_BASE_URL;
+  }
+  if (enabled && !target) {
+    throw new Error('Nomor WhatsApp atau Group ID tujuan wajib diisi sebelum mengaktifkan pengingat.');
+  }
+
+  var existing = readReminderConfig_();
+  var nextCfg = {
+    enabled: enabled,
+    waBaseUrl: waBaseUrl,
+    targetType: targetType,
+    target: target,
+    sendHour: sendHour,
+    daysBefore: existing.daysBefore,
+    includeOverdue:
+      p.includeOverdue === undefined ? existing.includeOverdue : Boolean(p.includeOverdue),
+    includeMonthlyStart:
+      p.includeMonthlyStart === undefined
+        ? existing.includeMonthlyStart
+        : Boolean(p.includeMonthlyStart),
+    lastSentDate: existing.lastSentDate,
+    lastResult: existing.lastResult
+  };
+
+  writeReminderConfig_(nextCfg);
+  syncReminderTrigger_(nextCfg);
+
+  return {
+    config: nextCfg,
+    triggerActive: isReminderTriggerActive_()
+  };
+}
+
+function listWaGroups(customBaseUrl) {
+  var cfg = readReminderConfig_();
+  var baseUrl = String(customBaseUrl || cfg.waBaseUrl || DEFAULT_WA_BASE_URL)
+    .trim()
+    .replace(/\/+$/, '');
+
+  var res = UrlFetchApp.fetch(baseUrl + '/api/groups', { muteHttpExceptions: true });
+  var code = res.getResponseCode();
+  if (code < 200 || code >= 300) {
+    throw new Error('Gagal mengambil daftar grup WA (HTTP ' + code + ').');
+  }
+  var parsed = JSON.parse(res.getContentText() || '{}');
+  var groups = Array.isArray(parsed.groups) ? parsed.groups : [];
+  return {
+    groups: groups.map(function (g) {
+      return {
+        jid: String(g.jid || ''),
+        name: String(g.name || g.jid || ''),
+        participantsCount: Number(g.participants_count || 0)
+      };
+    })
+  };
+}
+
+function testBillReminder(payload) {
+  var p = payload || {};
+  var cfg = readReminderConfig_();
+  var effectiveCfg = {
+    enabled: true,
+    waBaseUrl: String(p.waBaseUrl || cfg.waBaseUrl || DEFAULT_WA_BASE_URL)
+      .trim()
+      .replace(/\/+$/, ''),
+    targetType: p.targetType === 'group' ? 'group' : p.targetType === 'phone' ? 'phone' : cfg.targetType,
+    target: p.target !== undefined ? String(p.target).trim() : cfg.target,
+    sendHour: cfg.sendHour,
+    daysBefore: cfg.daysBefore,
+    includeOverdue:
+      p.includeOverdue === undefined ? cfg.includeOverdue : Boolean(p.includeOverdue),
+    includeMonthlyStart:
+      p.includeMonthlyStart === undefined ? cfg.includeMonthlyStart : Boolean(p.includeMonthlyStart)
+  };
+
+  var message = buildBillReminderMessage_(effectiveCfg, true);
+  sendWaMessage_(effectiveCfg.waBaseUrl, effectiveCfg.targetType, effectiveCfg.target, message);
+
+  cfg.lastResult = 'Tes terkirim pada ' + new Date().toISOString();
+  writeReminderConfig_(cfg);
+
+  return {
+    sent: true,
+    preview: message
+  };
+}
+
+/**
+ * Handler Google Apps Script Time-driven Trigger harian.
+ */
+function runDailyBillReminder() {
+  var cfg = readReminderConfig_();
+  if (!cfg.enabled || !cfg.target) {
+    return;
+  }
+
+  var todayStr = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
+  if (cfg.lastSentDate === todayStr) {
+    return;
+  }
+
+  try {
+    var message = buildBillReminderMessage_(cfg, false);
+    if (!message) {
+      cfg.lastSentDate = todayStr;
+      cfg.lastResult = todayStr + ': Tidak ada tagihan yang perlu diingatkan.';
+      writeReminderConfig_(cfg);
+      return;
+    }
+
+    sendWaMessage_(cfg.waBaseUrl, cfg.targetType, cfg.target, message);
+    cfg.lastSentDate = todayStr;
+    cfg.lastResult = todayStr + ': Pengingat WhatsApp terkirim.';
+    writeReminderConfig_(cfg);
+  } catch (err) {
+    cfg.lastResult = todayStr + ' (Gagal): ' + (err && err.message ? err.message : String(err));
+    writeReminderConfig_(cfg);
+  }
+}

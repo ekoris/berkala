@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.6.1">
+  <link rel="stylesheet" href="./css/style.css?v=1.7.0">
 </head>
 <body>
   <!-- Gate: Setup Awal / Login Google -->
@@ -419,6 +419,67 @@
                   <input id="new-passcode-input" type="password" required minlength="6" autocomplete="new-password">
                 </div>
                 <button id="btn-submit-passcode" type="submit" class="btn btn-primary">Simpan PIN Baru</button>
+              </form>
+            </div>
+
+            <!-- Kartu Pengingat Tagihan WhatsApp -->
+            <div class="settings-card">
+              <h2 class="card-heading">Pengingat Tagihan (WhatsApp)</h2>
+              <p class="card-desc">Kirim pengingat otomatis setiap hari ke WhatsApp keluarga jika ada tagihan yang mendekati atau melewati jatuh tempo.</p>
+              <form id="form-bill-reminder" class="stack-form">
+                <label class="checkbox-row">
+                  <input id="reminder-enabled" type="checkbox">
+                  <span>Aktifkan pengingat harian otomatis</span>
+                </label>
+                <div class="field-row-2">
+                  <div class="field">
+                    <label for="reminder-target-type">Jenis Tujuan</label>
+                    <select id="reminder-target-type">
+                      <option value="phone">Nomor WhatsApp</option>
+                      <option value="group">Grup WhatsApp</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="reminder-send-hour">Jam Kirim (WIB)</label>
+                    <select id="reminder-send-hour">
+                      <option value="6">06:00 WIB</option>
+                      <option value="7">07:00 WIB</option>
+                      <option value="8" selected>08:00 WIB</option>
+                      <option value="9">09:00 WIB</option>
+                      <option value="10">10:00 WIB</option>
+                      <option value="12">12:00 WIB</option>
+                      <option value="15">15:00 WIB</option>
+                      <option value="18">18:00 WIB</option>
+                      <option value="20">20:00 WIB</option>
+                      <option value="21">21:00 WIB</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="reminder-target">Nomor HP / Group ID Tujuan</label>
+                  <input id="reminder-target" type="text" placeholder="081234567890 (pisah koma jika lebih dari 1)">
+                </div>
+                <div id="reminder-group-picker" class="reminder-group-picker" hidden>
+                  <button id="btn-load-wa-groups" type="button" class="btn btn-secondary btn-sm">Muat Daftar Grup WA</button>
+                  <select id="reminder-group-select" hidden></select>
+                </div>
+                <label class="checkbox-row">
+                  <input id="reminder-include-overdue" type="checkbox" checked>
+                  <span>Ingatkan tagihan yang lewat jatuh tempo</span>
+                </label>
+                <label class="checkbox-row">
+                  <input id="reminder-include-monthly-start" type="checkbox" checked>
+                  <span>Kirim rekap awal bulan setiap tanggal 1</span>
+                </label>
+                <div class="field">
+                  <label for="reminder-wa-url">URL WhatsApp Gateway</label>
+                  <input id="reminder-wa-url" type="url" value="https://service-wa.lingkara.my.id" placeholder="https://service-wa.lingkara.my.id">
+                </div>
+                <div class="settings-form-actions">
+                  <button id="btn-test-reminder" type="button" class="btn btn-secondary">Kirim Tes WA</button>
+                  <button id="btn-save-reminder" type="submit" class="btn btn-primary">Simpan Pengingat</button>
+                </div>
+                <p id="reminder-status-note" class="muted-note" hidden></p>
               </form>
             </div>
 
@@ -841,13 +902,13 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.6.1"></script>
-  <script src="./js/api.js?v=1.6.1"></script>
-  <script src="./js/auth.js?v=1.6.1"></script>
-  <script src="./js/files.js?v=1.6.1"></script>
-  <script src="./js/notes.js?v=1.6.1"></script>
-  <script src="./js/bills.js?v=1.6.1"></script>
-  <script src="./js/family.js?v=1.6.1"></script>
-  <script src="./js/app.js?v=1.6.1"></script>
+  <script src="./config.js?v=1.7.0"></script>
+  <script src="./js/api.js?v=1.7.0"></script>
+  <script src="./js/auth.js?v=1.7.0"></script>
+  <script src="./js/files.js?v=1.7.0"></script>
+  <script src="./js/notes.js?v=1.7.0"></script>
+  <script src="./js/bills.js?v=1.7.0"></script>
+  <script src="./js/family.js?v=1.7.0"></script>
+  <script src="./js/app.js?v=1.7.0"></script>
 </body>
 </html>

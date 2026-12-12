@@ -11,6 +11,7 @@
   let notesLoadedOnce = false;
   let billsLoadedOnce = false;
   let familyLoadedOnce = false;
+  let reminderLoadedOnce = false;
 
   const TAB_TITLES = {
     files: 'Berkas Keluarga',
@@ -109,6 +110,11 @@
     if (tabName === 'family' && !familyLoadedOnce) {
       familyLoadedOnce = true;
       window.BerKalaFamily.loadInitial();
+    }
+
+    if (tabName === 'settings' && !reminderLoadedOnce) {
+      reminderLoadedOnce = true;
+      loadReminderSettings();
     }
   }
 
@@ -227,12 +233,14 @@
       notesLoadedOnce = false;
       billsLoadedOnce = false;
       familyLoadedOnce = false;
+      reminderLoadedOnce = false;
       window.BerKalaAuth.signOut();
     });
     document.getElementById('btn-settings-logout').addEventListener('click', () => {
       notesLoadedOnce = false;
       billsLoadedOnce = false;
       familyLoadedOnce = false;
+      reminderLoadedOnce = false;
       window.BerKalaAuth.signOut();
     });
 
@@ -322,6 +330,82 @@
       }
     });
 
+    // Pengingat Tagihan WhatsApp
+    document.getElementById('reminder-target-type').addEventListener('change', syncReminderTargetUi);
+
+    document.getElementById('btn-load-wa-groups').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-load-wa-groups');
+      const select = document.getElementById('reminder-group-select');
+      const waBaseUrl = document.getElementById('reminder-wa-url').value.trim();
+      btn.disabled = true;
+      btn.textContent = 'Memuat grup...';
+      try {
+        const res = await window.BerKalaApi.callApi('listWaGroups', { waBaseUrl: waBaseUrl });
+        const groups = res.groups || [];
+        select.innerHTML = '';
+        if (groups.length === 0) {
+          const opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'Tidak ada grup ditemukan';
+          select.appendChild(opt);
+        } else {
+          const placeholderOpt = document.createElement('option');
+          placeholderOpt.value = '';
+          placeholderOpt.textContent = '-- Pilih Grup WhatsApp --';
+          select.appendChild(placeholderOpt);
+          groups.forEach((g) => {
+            const opt = document.createElement('option');
+            opt.value = g.jid;
+            opt.textContent = g.name + ' (' + g.participantsCount + ' anggota)';
+            select.appendChild(opt);
+          });
+        }
+        select.hidden = false;
+      } catch (err) {
+        showToast(err.message || 'Gagal memuat daftar grup WA.', true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Muat Daftar Grup WA';
+      }
+    });
+
+    document.getElementById('reminder-group-select').addEventListener('change', (e) => {
+      if (e.target.value) {
+        document.getElementById('reminder-target').value = e.target.value;
+      }
+    });
+
+    document.getElementById('form-bill-reminder').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btn-save-reminder');
+      btn.disabled = true;
+      try {
+        const res = await window.BerKalaApi.callApi('saveReminderConfig', readReminderFormPayload());
+        applyReminderConfigToForm(res.config, res.triggerActive);
+        showToast('Pengaturan pengingat WhatsApp disimpan.');
+      } catch (err) {
+        showToast(err.message || 'Gagal menyimpan pengingat.', true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('btn-test-reminder').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-test-reminder');
+      btn.disabled = true;
+      btn.textContent = 'Mengirim...';
+      try {
+        await window.BerKalaApi.callApi('testBillReminder', readReminderFormPayload());
+        showToast('Pesan tes WhatsApp berhasil dikirim.');
+        await loadReminderSettings();
+      } catch (err) {
+        showToast(err.message || 'Gagal mengirim tes WhatsApp.', true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Kirim Tes WA';
+      }
+    });
+
     // Modal close handlers
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', closeModal);
@@ -387,12 +471,78 @@
     }
   }
 
-  window.BerKalaApp = {
+    window.BerKalaApp = {
     openModal: openModal,
     closeModal: closeModal,
     openConfirm: openConfirm,
     showToast: showToast
   };
+
+  function syncReminderTargetUi() {
+    const type = document.getElementById('reminder-target-type').value;
+    const targetInput = document.getElementById('reminder-target');
+    const picker = document.getElementById('reminder-group-picker');
+    if (type === 'group') {
+      targetInput.placeholder = '120363023456789012@g.us';
+      picker.hidden = false;
+    } else {
+      targetInput.placeholder = '081234567890 (pisah koma jika lebih dari 1)';
+      picker.hidden = true;
+    }
+  }
+
+  function readReminderFormPayload() {
+    return {
+      enabled: document.getElementById('reminder-enabled').checked,
+      targetType: document.getElementById('reminder-target-type').value,
+      target: document.getElementById('reminder-target').value.trim(),
+      sendHour: Number(document.getElementById('reminder-send-hour').value || 8),
+      includeOverdue: document.getElementById('reminder-include-overdue').checked,
+      includeMonthlyStart: document.getElementById('reminder-include-monthly-start').checked,
+      waBaseUrl: document.getElementById('reminder-wa-url').value.trim()
+    };
+  }
+
+  function applyReminderConfigToForm(cfg, triggerActive) {
+    if (!cfg) return;
+    document.getElementById('reminder-enabled').checked = Boolean(cfg.enabled);
+    document.getElementById('reminder-target-type').value = cfg.targetType || 'phone';
+    document.getElementById('reminder-target').value = cfg.target || '';
+    document.getElementById('reminder-send-hour').value = String(
+      cfg.sendHour !== undefined ? cfg.sendHour : 8
+    );
+    document.getElementById('reminder-include-overdue').checked =
+      cfg.includeOverdue !== false;
+    document.getElementById('reminder-include-monthly-start').checked =
+      cfg.includeMonthlyStart !== false;
+    document.getElementById('reminder-wa-url').value =
+      cfg.waBaseUrl || 'https://service-wa.lingkara.my.id';
+    syncReminderTargetUi();
+
+    const noteEl = document.getElementById('reminder-status-note');
+    const parts = [];
+    if (cfg.enabled) {
+      parts.push(triggerActive ? 'Jadwal harian aktif.' : 'Jadwal belum aktif (simpan ulang untuk mengaktifkan trigger).');
+    } else {
+      parts.push('Pengingat otomatis nonaktif.');
+    }
+    if (cfg.lastResult) {
+      parts.push('Terakhir: ' + cfg.lastResult);
+    }
+    noteEl.textContent = parts.join(' ');
+    noteEl.hidden = false;
+  }
+
+  async function loadReminderSettings() {
+    try {
+      const res = await window.BerKalaApi.callApi('getReminderConfig', {});
+      applyReminderConfigToForm(res.config, res.triggerActive);
+    } catch (err) {
+      const noteEl = document.getElementById('reminder-status-note');
+      noteEl.textContent = 'Gagal memuat konfigurasi pengingat: ' + err.message;
+      noteEl.hidden = false;
+    }
+  }
 
   document.addEventListener('DOMContentLoaded', bootstrap);
 })(window);

@@ -18,7 +18,7 @@ function doGet() {
   return jsonResponse_({
     ok: true,
     app: 'BerKala',
-    version: '1.6.0',
+    version: '1.7.0',
     configured: configured
   });
 }
@@ -155,6 +155,20 @@ function doPost(e) {
         break;
       case 'toggleBillPayment':
         data = toggleBillPayment(payload, user.name);
+        break;
+
+      // Pengingat Tagihan WhatsApp
+      case 'getReminderConfig':
+        data = getReminderConfig();
+        break;
+      case 'saveReminderConfig':
+        data = saveReminderConfig(payload);
+        break;
+      case 'listWaGroups':
+        data = listWaGroups(payload.waBaseUrl || '');
+        break;
+      case 'testBillReminder':
+        data = testBillReminder(payload);
         break;
 
       default:
