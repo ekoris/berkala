@@ -214,6 +214,7 @@
   }
 
   function showAuthGate(errorMessage, forceConfigEdit) {
+    document.getElementById('app-boot-loading').hidden = true;
     document.getElementById('app-shell').hidden = true;
     document.getElementById('auth-gate').hidden = false;
 
@@ -235,6 +236,7 @@
   }
 
   function showAppShell(user) {
+    document.getElementById('app-boot-loading').hidden = true;
     document.getElementById('auth-gate').hidden = true;
     document.getElementById('app-shell').hidden = false;
     renderUserInfo(user);
@@ -312,7 +314,6 @@
     // Gate Login Form
     document.getElementById('gate-login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const name = document.getElementById('login-name-input').value.trim();
       const passcode = document.getElementById('login-passcode-input').value.trim();
       const statusEl = document.getElementById('auth-gate-status');
       const btn = document.getElementById('btn-login-submit');
@@ -322,7 +323,7 @@
       btn.textContent = 'Memverifikasi...';
 
       try {
-        await window.BerKalaAuth.login(name, passcode);
+        await window.BerKalaAuth.login(passcode);
         document.getElementById('login-passcode-input').value = '';
       } catch (err) {
         statusEl.textContent = err.message || 'Gagal masuk ke BerKala.';
@@ -646,16 +647,27 @@
   }
 
   async function loadFinanceSettings() {
+    const loadingEl = document.getElementById('finance-loading');
+    const formEl = document.getElementById('form-finance-config');
+    loadingEl.hidden = false;
+    formEl.hidden = true;
     try {
       const res = await window.BerKalaApi.callApi('getFinanceConfig', {});
       const val = Number(res.defaultIncome) || 0;
       document.getElementById('finance-default-income').value = val > 0 ? String(val) : '';
     } catch (err) {
       // Abaikan jika belum tersedia
+    } finally {
+      loadingEl.hidden = true;
+      formEl.hidden = false;
     }
   }
 
   async function loadReminderSettings() {
+    const loadingEl = document.getElementById('reminder-loading');
+    const formEl = document.getElementById('form-bill-reminder');
+    loadingEl.hidden = false;
+    formEl.hidden = true;
     try {
       const res = await window.BerKalaApi.callApi('getReminderConfig', {});
       applyReminderConfigToForm(res.config, res.triggerActive);
@@ -663,6 +675,9 @@
       const noteEl = document.getElementById('reminder-status-note');
       noteEl.textContent = 'Gagal memuat konfigurasi pengingat: ' + err.message;
       noteEl.hidden = false;
+    } finally {
+      loadingEl.hidden = true;
+      formEl.hidden = false;
     }
   }
 

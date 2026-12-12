@@ -26,6 +26,11 @@
     localStorage.removeItem('berkala_drive_cache_v1');
     localStorage.removeItem('berkala_notes_cache_v1');
     localStorage.removeItem('berkala_family_cache_v1');
+    Object.keys(localStorage).forEach((k) => {
+      if (k.startsWith('berkala_bills_cache_v1_')) {
+        localStorage.removeItem(k);
+      }
+    });
   }
 
   function handleAuthExpired(message) {
@@ -35,10 +40,10 @@
     }
   }
 
-  async function login(name, passcode) {
+  async function login(passcode) {
     const data = await window.BerKalaApi.callApi(
       'login',
-      { name: name, passcode: passcode },
+      { passcode: passcode },
       { skipAuth: true }
     );
     localStorage.setItem(TOKEN_KEY, data.token);

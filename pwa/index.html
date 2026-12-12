@@ -20,9 +20,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.8.1">
+  <link rel="stylesheet" href="./css/style.css?v=1.9.0">
 </head>
 <body>
+  <!-- Splash Loading Awal (sebelum sesi terverifikasi) -->
+  <div id="app-boot-loading" class="app-boot-loading">
+    <img src="./icons/icon-192.png" alt="BerKala" width="52" height="52" class="auth-logo">
+    <div class="spinner" aria-hidden="true"></div>
+    <p class="muted-note">Memuat BerKala...</p>
+  </div>
+
   <!-- Gate: Setup Awal / Login Google -->
   <main id="auth-gate" class="auth-gate" hidden>
     <div class="auth-card">
@@ -50,12 +57,8 @@
 
       <!-- Bagian 2: Form Masuk Passcode / PIN Keluarga -->
       <section id="gate-login-section" class="gate-section" hidden>
-        <p class="gate-desc">Masukkan nama Anda dan PIN / Passcode keluarga BerKala.</p>
+        <p class="gate-desc">Masukkan PIN / Passcode keluarga BerKala.</p>
         <form id="gate-login-form" class="stack-form">
-          <div class="field">
-            <label for="login-name-input">Nama Anggota Keluarga</label>
-            <input id="login-name-input" type="text" required placeholder="Contoh: Ayah atau Ibu" autocomplete="name">
-          </div>
           <div class="field">
             <label for="login-passcode-input">PIN / Passcode Keluarga</label>
             <input id="login-passcode-input" type="password" required placeholder="Minimal 6 karakter" autocomplete="current-password">
@@ -430,7 +433,11 @@
             <div class="settings-card">
               <h2 class="card-heading">Keuangan: Pemasukan Bulanan</h2>
               <p class="card-desc">Atur nominal default pemasukan bulanan keluarga untuk menghitung otomatis sisa uang pada tab Tagihan.</p>
-              <form id="form-finance-config" class="stack-form">
+              <div id="finance-loading" class="inline-loading">
+                <div class="spinner-sm" aria-hidden="true"></div>
+                <span>Memuat pengaturan pemasukan...</span>
+              </div>
+              <form id="form-finance-config" class="stack-form" hidden>
                 <div class="field">
                   <label for="finance-default-income">Nominal Default Pemasukan Bulanan (Rp)</label>
                   <input id="finance-default-income" type="number" min="0" step="1000" placeholder="Contoh: 10000000">
@@ -443,7 +450,11 @@
             <div class="settings-card">
               <h2 class="card-heading">Pengingat Tagihan (WhatsApp)</h2>
               <p class="card-desc">Kirim pengingat otomatis setiap hari ke WhatsApp keluarga jika ada tagihan yang mendekati atau melewati jatuh tempo.</p>
-              <form id="form-bill-reminder" class="stack-form">
+              <div id="reminder-loading" class="inline-loading">
+                <div class="spinner-sm" aria-hidden="true"></div>
+                <span>Memuat pengaturan pengingat...</span>
+              </div>
+              <form id="form-bill-reminder" class="stack-form" hidden>
                 <label class="checkbox-row">
                   <input id="reminder-enabled" type="checkbox">
                   <span>Aktifkan pengingat harian otomatis</span>
@@ -929,13 +940,13 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.8.1"></script>
-  <script src="./js/api.js?v=1.8.1"></script>
-  <script src="./js/auth.js?v=1.8.1"></script>
-  <script src="./js/files.js?v=1.8.1"></script>
-  <script src="./js/notes.js?v=1.8.1"></script>
-  <script src="./js/bills.js?v=1.8.1"></script>
-  <script src="./js/family.js?v=1.8.1"></script>
-  <script src="./js/app.js?v=1.8.1"></script>
+  <script src="./config.js?v=1.9.0"></script>
+  <script src="./js/api.js?v=1.9.0"></script>
+  <script src="./js/auth.js?v=1.9.0"></script>
+  <script src="./js/files.js?v=1.9.0"></script>
+  <script src="./js/notes.js?v=1.9.0"></script>
+  <script src="./js/bills.js?v=1.9.0"></script>
+  <script src="./js/family.js?v=1.9.0"></script>
+  <script src="./js/app.js?v=1.9.0"></script>
 </body>
 </html>

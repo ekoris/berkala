@@ -205,12 +205,11 @@ function buildMonthlyBroadcastMessage_(period, isTest) {
       var line =
         idx +
         1 +
-        '. ' +
+        '. *' +
         item.name +
-        ' - ' +
+        '* - *' +
         formatRupiahServer_(amt) +
-        (item.dueDay ? ' - Tanggal ' + item.dueDay : '') +
-        (item.paid ? ' (Lunas)' : '');
+        '*';
       lines.push(line);
     });
   }
@@ -292,14 +291,15 @@ function buildBillReminderMessage_(cfg, isTest) {
 
   if (overdueList.length > 0) {
     lines.push('*Lewat Jatuh Tempo:*');
-    overdueList.forEach(function (item) {
+    overdueList.forEach(function (item, idx) {
       lines.push(
-        '• ' +
+        idx +
+          1 +
+          '. *' +
           item.name +
-          ' (Tgl ' +
-          item.dueDay +
-          ') — ' +
-          formatRupiahServer_(item.estimatedAmount)
+          '* - *' +
+          formatRupiahServer_(item.estimatedAmount) +
+          '*'
       );
     });
     lines.push('');
@@ -307,15 +307,15 @@ function buildBillReminderMessage_(cfg, isTest) {
 
   if (upcomingList.length > 0) {
     lines.push('*Mendekati / Jatuh Tempo:*');
-    upcomingList.forEach(function (entry) {
-      var label = entry.diff === 0 ? 'Hari ini' : 'H-' + entry.diff + ' (Tgl ' + entry.item.dueDay + ')';
+    upcomingList.forEach(function (entry, idx) {
       lines.push(
-        '• ' +
+        idx +
+          1 +
+          '. *' +
           entry.item.name +
-          ' (' +
-          label +
-          ') — ' +
-          formatRupiahServer_(entry.item.estimatedAmount)
+          '* - *' +
+          formatRupiahServer_(entry.item.estimatedAmount) +
+          '*'
       );
     });
     lines.push('');
@@ -323,9 +323,16 @@ function buildBillReminderMessage_(cfg, isTest) {
 
   if (isTest && overdueList.length === 0 && upcomingList.length === 0 && unpaidItems.length > 0) {
     lines.push('*Daftar Tagihan Belum Lunas:*');
-    unpaidItems.forEach(function (item) {
-      var dueText = item.dueDay ? ' (Tgl ' + item.dueDay + ')' : '';
-      lines.push('• ' + item.name + dueText + ' — ' + formatRupiahServer_(item.estimatedAmount));
+    unpaidItems.forEach(function (item, idx) {
+      lines.push(
+        idx +
+          1 +
+          '. *' +
+          item.name +
+          '* - *' +
+          formatRupiahServer_(item.estimatedAmount) +
+          '*'
+      );
     });
     lines.push('');
   }

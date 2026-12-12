@@ -55,7 +55,8 @@ function revokeSessionsByMemberId_(memberId, exceptToken) {
 }
 
 /**
- * Login menggunakan nama anggota keluarga dan PIN masing-masing.
+ * Login menggunakan PIN / Passcode (nama anggota opsional; jika dikosongkan
+ * akan dicocokkan otomatis dengan anggota yang memiliki PIN tersebut).
  * @param {string} memberName
  * @param {string} passcode
  * @return {{token: string, user: {memberId: string, name: string, email: string, role: string}}}
@@ -64,10 +65,6 @@ function loginWithPasscode(memberName, passcode) {
   ensureInitialized_();
 
   var cleanName = String(memberName || '').trim();
-  if (!cleanName) {
-    throw new Error('Nama anggota keluarga wajib diisi.');
-  }
-
   var cleanPasscode = String(passcode || '').trim();
   if (!cleanPasscode) {
     throw new Error('PIN / Passcode keluarga wajib diisi.');
@@ -84,37 +81,62 @@ function loginWithPasscode(memberName, passcode) {
   var members = readAllMembersRaw_(sheet);
   var target = null;
 
-  for (var i = 0; i < members.length; i++) {
-    if (members[i].name.toLowerCase() === cleanName.toLowerCase()) {
-      target = members[i];
-      break;
+  if (cleanName) {
+    for (var i = 0; i < members.length; i++) {
+      if (members[i].name.toLowerCase() === cleanName.toLowerCase()) {
+        target = members[i];
+        break;
+      }
     }
-  }
 
-  // Migrasi mulus saat login pertama kali dari Admin awal
-  if (!target && members.length === 1 && members[0].name === 'Admin Keluarga') {
-    var seedCandidate = computeSha256Hex_(members[0].pinSalt + ':' + cleanPasscode);
-    if (seedCandidate === members[0].pinHash) {
-      target = members[0];
-      target.name = cleanName;
-      sheet.getRange(target.rowIndex, 2).setValue(cleanName);
-      sheet.getRange(target.rowIndex, 8).setValue(new Date().toISOString());
+    // Migrasi mulus saat login pertama kali dari Admin awal
+    if (!target && members.length === 1 && members[0].name === 'Admin Keluarga') {
+      var seedCandidate = computeSha256Hex_(members[0].pinSalt + ':' + cleanPasscode);
+      if (seedCandidate === members[0].pinHash) {
+        target = members[0];
+        target.name = cleanName;
+        sheet.getRange(target.rowIndex, 2).setValue(cleanName);
+        sheet.getRange(target.rowIndex, 8).setValue(new Date().toISOString());
+      }
     }
-  }
 
-  if (!target) {
-    cache.put(failKey, String(fails + 1), LOGIN_LOCKOUT_SECONDS);
-    throw createAuthError_('Nama anggota tidak ditemukan atau PIN salah.');
-  }
+    if (!target) {
+      cache.put(failKey, String(fails + 1), LOGIN_LOCKOUT_SECONDS);
+      throw createAuthError_('Nama anggota tidak ditemukan atau PIN salah.');
+    }
 
-  if (target.status !== 'active') {
-    throw createForbiddenError_('Akun anggota keluarga ini sedang dinonaktifkan oleh Admin.');
-  }
+    if (target.status !== 'active') {
+      throw createForbiddenError_('Akun anggota keluarga ini sedang dinonaktifkan oleh Admin.');
+    }
 
-  var candidateHash = computeSha256Hex_(target.pinSalt + ':' + cleanPasscode);
-  if (candidateHash !== target.pinHash) {
-    cache.put(failKey, String(fails + 1), LOGIN_LOCKOUT_SECONDS);
-    throw createAuthError_('Nama anggota tidak ditemukan atau PIN salah.');
+    var candidateHash = computeSha256Hex_(target.pinSalt + ':' + cleanPasscode);
+    if (candidateHash !== target.pinHash) {
+      cache.put(failKey, String(fails + 1), LOGIN_LOCKOUT_SECONDS);
+      throw createAuthError_('Nama anggota tidak ditemukan atau PIN salah.');
+    }
+  } else {
+    var inactiveMatch = null;
+    for (var j = 0; j < members.length; j++) {
+      var m = members[j];
+      var mHash = computeSha256Hex_(m.pinSalt + ':' + cleanPasscode);
+      if (mHash === m.pinHash) {
+        if (m.status === 'active') {
+          target = m;
+          break;
+        }
+        if (!inactiveMatch) {
+          inactiveMatch = m;
+        }
+      }
+    }
+
+    if (!target) {
+      if (inactiveMatch) {
+        throw createForbiddenError_('Akun anggota keluarga ini sedang dinonaktifkan oleh Admin.');
+      }
+      cache.put(failKey, String(fails + 1), LOGIN_LOCKOUT_SECONDS);
+      throw createAuthError_('PIN / Passcode salah.');
+    }
   }
 
   cache.remove(failKey);

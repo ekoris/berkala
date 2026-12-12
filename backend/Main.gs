@@ -18,7 +18,7 @@ function doGet() {
   return jsonResponse_({
     ok: true,
     app: 'BerKala',
-    version: '1.8.1',
+    version: '1.9.0',
     configured: configured
   });
 }
@@ -40,7 +40,7 @@ function doPost(e) {
     if (action === 'login') {
       return jsonResponse_({
         ok: true,
-        data: loginWithPasscode(payload.name, payload.passcode)
+        data: loginWithPasscode(payload.name || '', payload.passcode)
       });
     }
 

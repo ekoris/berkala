@@ -1,18 +1,18 @@
-const CACHE_NAME = 'berkala-shell-v15';
+const CACHE_NAME = 'berkala-shell-v16';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './config.js?v=1.8.1',
-  './css/style.css?v=1.8.1',
-  './js/api.js?v=1.8.1',
-  './js/auth.js?v=1.8.1',
-  './js/files.js?v=1.8.1',
-  './js/notes.js?v=1.8.1',
-  './js/bills.js?v=1.8.1',
-  './js/family.js?v=1.8.1',
-  './js/app.js?v=1.8.1',
+  './config.js?v=1.9.0',
+  './css/style.css?v=1.9.0',
+  './js/api.js?v=1.9.0',
+  './js/auth.js?v=1.9.0',
+  './js/files.js?v=1.9.0',
+  './js/notes.js?v=1.9.0',
+  './js/bills.js?v=1.9.0',
+  './js/family.js?v=1.9.0',
+  './js/app.js?v=1.9.0',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'

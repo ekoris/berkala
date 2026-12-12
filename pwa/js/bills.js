@@ -133,12 +133,13 @@
   }
 
   function showState(mode, message) {
+    const hideSummary = mode === 'loading' || mode === 'error';
     document.getElementById('bills-loading').hidden = mode !== 'loading';
     document.getElementById('bills-error').hidden = mode !== 'error';
     document.getElementById('bills-empty').hidden = mode !== 'empty';
     document.getElementById('bills-list').hidden = mode !== 'content';
-    document.getElementById('bills-summary-card').hidden =
-      mode === 'loading' || mode === 'error';
+    document.getElementById('bills-summary-card').hidden = hideSummary;
+    document.getElementById('bills-filter-bar').hidden = hideSummary;
 
     if (mode === 'error' && message) {
       document.getElementById('bills-error-msg').textContent = message;
