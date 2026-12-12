@@ -478,13 +478,32 @@
       btn.textContent = 'Mengirim...';
       try {
         await window.BerKalaApi.callApi('testBillReminder', readReminderFormPayload());
-        showToast('Pesan tes WhatsApp berhasil dikirim.');
+        showToast('Pesan tes pengingat WhatsApp berhasil dikirim.');
         await loadReminderSettings();
       } catch (err) {
         showToast(err.message || 'Gagal mengirim tes WhatsApp.', true);
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Kirim Tes WA';
+        btn.textContent = 'Tes Pengingat';
+      }
+    });
+
+    document.getElementById('btn-test-monthly-broadcast').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-test-monthly-broadcast');
+      btn.disabled = true;
+      btn.textContent = 'Mengirim...';
+      try {
+        await window.BerKalaApi.callApi(
+          'testBillReminder',
+          Object.assign(readReminderFormPayload(), { mode: 'monthly_start' })
+        );
+        showToast('Broadcast awal bulan (tes) berhasil dikirim ke WhatsApp.');
+        await loadReminderSettings();
+      } catch (err) {
+        showToast(err.message || 'Gagal mengirim broadcast awal bulan.', true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Tes Broadcast Awal Bulan';
       }
     });
 

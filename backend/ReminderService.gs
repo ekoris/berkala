@@ -164,6 +164,76 @@ function parseWaResponse_(res) {
   }
 }
 
+function formatIndonesianMonthYear_(period) {
+  var months = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember'
+  ];
+  var parts = String(period || '').split('-');
+  var idx = parseInt(parts[1], 10) - 1;
+  return (months[idx] || parts[1] || '') + ' ' + (parts[0] || '');
+}
+
+function buildMonthlyBroadcastMessage_(period, isTest) {
+  var data = getMonthlyBills(period);
+  var items = data.items || [];
+  var lines = [];
+
+  lines.push(
+    (isTest ? '*[TES] ' : '*') +
+      'Daftar Tagihan Bulan ' +
+      formatIndonesianMonthYear_(period) +
+      '*'
+  );
+  lines.push('');
+
+  if (items.length === 0) {
+    lines.push('Belum ada daftar tagihan rutin untuk bulan ini.');
+  } else {
+    items.forEach(function (item, idx) {
+      var amt = item.paid ? item.actualAmount : item.estimatedAmount;
+      var line =
+        idx +
+        1 +
+        '. ' +
+        item.name +
+        ' - ' +
+        formatRupiahServer_(amt) +
+        (item.dueDay ? ' - Tanggal ' + item.dueDay : '') +
+        (item.paid ? ' (Lunas)' : '');
+      lines.push(line);
+    });
+  }
+
+  lines.push('');
+  lines.push('Total Tagihan: *' + formatRupiahServer_(data.summary.grandTotal) + '*');
+  if (data.summary.income > 0) {
+    var remText =
+      data.summary.remaining < 0
+        ? '-' + formatRupiahServer_(Math.abs(data.summary.remaining))
+        : formatRupiahServer_(data.summary.remaining);
+    lines.push(
+      'Uang Masuk: ' +
+        formatRupiahServer_(data.summary.income) +
+        ' | Sisa: *' +
+        remText +
+        '*'
+    );
+  }
+  lines.push('Cek & centang di: https://ekoris.github.io/berkala/#/tagihan');
+  return lines.join('\n');
+}
+
 function buildBillReminderMessage_(cfg, isTest) {
   var now = new Date();
   var tz = 'Asia/Jakarta';
@@ -174,7 +244,14 @@ function buildBillReminderMessage_(cfg, isTest) {
   var lastDayOfMonth = new Date(yearNum, monthNum, 0).getDate();
 
   var data = getMonthlyBills(period);
-  var unpaidItems = (data.items || []).filter(function (item) {
+  var allItems = data.items || [];
+  var isMonthlyStart = todayDay === 1 && cfg.includeMonthlyStart && allItems.length > 0;
+
+  if (isMonthlyStart && !isTest) {
+    return buildMonthlyBroadcastMessage_(period, false);
+  }
+
+  var unpaidItems = allItems.filter(function (item) {
     return !item.paid;
   });
 
@@ -198,8 +275,7 @@ function buildBillReminderMessage_(cfg, isTest) {
     }
   });
 
-  var isMonthlyStart = todayDay === 1 && cfg.includeMonthlyStart && unpaidItems.length > 0;
-  var hasAlertItems = overdueList.length > 0 || upcomingList.length > 0 || isMonthlyStart;
+  var hasAlertItems = overdueList.length > 0 || upcomingList.length > 0;
 
   if (!hasAlertItems && !isTest) {
     return '';
@@ -245,7 +321,7 @@ function buildBillReminderMessage_(cfg, isTest) {
     lines.push('');
   }
 
-  if ((isMonthlyStart || (isTest && overdueList.length === 0 && upcomingList.length === 0)) && unpaidItems.length > 0) {
+  if (isTest && overdueList.length === 0 && upcomingList.length === 0 && unpaidItems.length > 0) {
     lines.push('*Daftar Tagihan Belum Lunas:*');
     unpaidItems.forEach(function (item) {
       var dueText = item.dueDay ? ' (Tgl ' + item.dueDay + ')' : '';
@@ -269,7 +345,7 @@ function buildBillReminderMessage_(cfg, isTest) {
     );
   }
 
-  lines.push('Cek & centang di: https://ekoris.github.io/berkala/');
+  lines.push('Cek & centang di: https://ekoris.github.io/berkala/#/tagihan');
   return lines.join('\n');
 }
 
@@ -401,10 +477,16 @@ function testBillReminder(payload) {
       p.includeMonthlyStart === undefined ? cfg.includeMonthlyStart : Boolean(p.includeMonthlyStart)
   };
 
-  var message = buildBillReminderMessage_(effectiveCfg, true);
+  var currentPeriod = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM');
+  var isMonthlyMode = p.mode === 'monthly_start';
+  var message = isMonthlyMode
+    ? buildMonthlyBroadcastMessage_(currentPeriod, true)
+    : buildBillReminderMessage_(effectiveCfg, true);
   sendWaMessage_(effectiveCfg.waBaseUrl, effectiveCfg.targetType, effectiveCfg.target, message);
 
-  cfg.lastResult = 'Tes terkirim pada ' + new Date().toISOString();
+  cfg.lastResult =
+    (isMonthlyMode ? 'Tes broadcast awal bulan terkirim pada ' : 'Tes pengingat terkirim pada ') +
+    new Date().toISOString();
   writeReminderConfig_(cfg);
 
   return {
