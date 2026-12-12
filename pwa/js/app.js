@@ -8,6 +8,7 @@
   let lastFocusedEl = null;
   let pendingConfirmAction = null;
   let deferredInstallPrompt = null;
+  let filesLoadedOnce = false;
   let notesLoadedOnce = false;
   let billsLoadedOnce = false;
   let familyLoadedOnce = false;
@@ -20,6 +21,34 @@
     family: 'Manajemen Keluarga',
     settings: 'Pengaturan'
   };
+
+  const TAB_ROUTES = {
+    files: '/berkas',
+    notes: '/catatan',
+    bills: '/tagihan',
+    family: '/keluarga',
+    settings: '/pengaturan'
+  };
+
+  const ROUTE_TO_TAB = {
+    '/berkas': 'files',
+    '/files': 'files',
+    '/catatan': 'notes',
+    '/notes': 'notes',
+    '/tagihan': 'bills',
+    '/bills': 'bills',
+    '/keluarga': 'family',
+    '/family': 'family',
+    '/pengaturan': 'settings',
+    '/settings': 'settings'
+  };
+
+  function getTabFromHash() {
+    const raw = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase().replace(/\/+$/, '');
+    if (!raw) return 'files';
+    const path = raw.startsWith('/') ? raw : '/' + raw;
+    return ROUTE_TO_TAB[path] || 'files';
+  }
 
   function showToast(message, isError) {
     const container = document.getElementById('toast-container');
@@ -80,13 +109,16 @@
   }
 
   /* ---- Tabs ---- */
-  function switchTab(tabName) {
+  function switchTab(tabName, options) {
+    const opts = options || {};
+    const targetTab = TAB_ROUTES[tabName] ? tabName : 'files';
+
     document.querySelectorAll('.tab-view').forEach((sec) => {
-      sec.hidden = sec.id !== 'view-' + tabName;
+      sec.hidden = sec.id !== 'view-' + targetTab;
     });
 
     document.querySelectorAll('[data-tab]').forEach((btn) => {
-      const isMatch = btn.getAttribute('data-tab') === tabName;
+      const isMatch = btn.getAttribute('data-tab') === targetTab;
       btn.classList.toggle('active', isMatch);
       if (isMatch) {
         btn.setAttribute('aria-current', 'page');
@@ -95,24 +127,40 @@
       }
     });
 
-    document.getElementById('topbar-title').textContent = TAB_TITLES[tabName] || 'BerKala';
+    document.getElementById('topbar-title').textContent = TAB_TITLES[targetTab] || 'BerKala';
 
-    if (tabName === 'notes' && !notesLoadedOnce) {
+    if (!opts.skipHash) {
+      const nextHash = '#' + TAB_ROUTES[targetTab];
+      if (window.location.hash !== nextHash) {
+        if (opts.replace) {
+          window.history.replaceState(null, '', nextHash);
+        } else {
+          window.location.hash = nextHash;
+        }
+      }
+    }
+
+    if (targetTab === 'files' && !filesLoadedOnce) {
+      filesLoadedOnce = true;
+      window.BerKalaFiles.loadInitial();
+    }
+
+    if (targetTab === 'notes' && !notesLoadedOnce) {
       notesLoadedOnce = true;
       window.BerKalaNotes.loadInitial();
     }
 
-    if (tabName === 'bills' && !billsLoadedOnce) {
+    if (targetTab === 'bills' && !billsLoadedOnce) {
       billsLoadedOnce = true;
       window.BerKalaBills.loadInitial();
     }
 
-    if (tabName === 'family' && !familyLoadedOnce) {
+    if (targetTab === 'family' && !familyLoadedOnce) {
       familyLoadedOnce = true;
       window.BerKalaFamily.loadInitial();
     }
 
-    if (tabName === 'settings' && !reminderLoadedOnce) {
+    if (targetTab === 'settings' && !reminderLoadedOnce) {
       reminderLoadedOnce = true;
       loadReminderSettings();
     }
@@ -194,8 +242,7 @@
     document.getElementById('settings-api-url').value = cfg.apiUrl;
 
     updateInstallUi();
-    switchTab('files');
-    window.BerKalaFiles.loadInitial();
+    switchTab(getTabFromHash(), { replace: true });
   }
 
   function registerServiceWorker() {
@@ -220,6 +267,12 @@
       btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
     });
 
+    window.addEventListener('hashchange', () => {
+      if (!document.getElementById('app-shell').hidden) {
+        switchTab(getTabFromHash(), { skipHash: true });
+      }
+    });
+
     document.getElementById('btn-theme-toggle').addEventListener('click', () => {
       const current = document.documentElement.getAttribute('data-theme');
       applyTheme(current === 'dark' ? 'light' : 'dark');
@@ -230,6 +283,7 @@
     });
 
     document.getElementById('btn-topbar-logout').addEventListener('click', () => {
+      filesLoadedOnce = false;
       notesLoadedOnce = false;
       billsLoadedOnce = false;
       familyLoadedOnce = false;
@@ -237,6 +291,7 @@
       window.BerKalaAuth.signOut();
     });
     document.getElementById('btn-settings-logout').addEventListener('click', () => {
+      filesLoadedOnce = false;
       notesLoadedOnce = false;
       billsLoadedOnce = false;
       familyLoadedOnce = false;
