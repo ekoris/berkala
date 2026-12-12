@@ -162,6 +162,7 @@
 
     if (targetTab === 'settings' && !reminderLoadedOnce) {
       reminderLoadedOnce = true;
+      loadFinanceSettings();
       loadReminderSettings();
     }
   }
@@ -385,6 +386,32 @@
       }
     });
 
+    // Keuangan: Pemasukan Bulanan
+    document.getElementById('form-finance-config').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const rawVal = document.getElementById('finance-default-income').value.trim();
+      const defaultIncome = rawVal === '' ? 0 : Math.max(0, Math.round(Number(rawVal)));
+      if (isNaN(defaultIncome) || defaultIncome < 0) {
+        showToast('Nominal pemasukan tidak valid.', true);
+        return;
+      }
+      const btn = document.getElementById('btn-save-finance');
+      btn.disabled = true;
+      try {
+        const res = await window.BerKalaApi.callApi('saveFinanceConfig', {
+          defaultIncome: defaultIncome
+        });
+        if (window.BerKalaBills && typeof window.BerKalaBills.setDefaultIncome === 'function') {
+          window.BerKalaBills.setDefaultIncome(res.defaultIncome);
+        }
+        showToast('Nominal default pemasukan disimpan.');
+      } catch (err) {
+        showToast(err.message || 'Gagal menyimpan pemasukan.', true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
     // Pengingat Tagihan WhatsApp
     document.getElementById('reminder-target-type').addEventListener('change', syncReminderTargetUi);
 
@@ -597,6 +624,16 @@
     }
     noteEl.textContent = parts.join(' ');
     noteEl.hidden = false;
+  }
+
+  async function loadFinanceSettings() {
+    try {
+      const res = await window.BerKalaApi.callApi('getFinanceConfig', {});
+      const val = Number(res.defaultIncome) || 0;
+      document.getElementById('finance-default-income').value = val > 0 ? String(val) : '';
+    } catch (err) {
+      // Abaikan jika belum tersedia
+    }
   }
 
   async function loadReminderSettings() {

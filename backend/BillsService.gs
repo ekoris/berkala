@@ -18,6 +18,33 @@ var BILLS_MASTER_HEADERS = [
   'updated_by'
 ];
 
+var DEFAULT_INCOME_PROP_KEY = 'DEFAULT_MONTHLY_INCOME';
+
+function getDefaultMonthlyIncome_() {
+  var raw = PropertiesService.getScriptProperties().getProperty(DEFAULT_INCOME_PROP_KEY);
+  return parseNonNegativeNumber_(raw);
+}
+
+function getFinanceConfig() {
+  ensureInitialized_();
+  return {
+    defaultIncome: getDefaultMonthlyIncome_()
+  };
+}
+
+function saveFinanceConfig(payload) {
+  ensureInitialized_();
+  var p = payload || {};
+  var defaultIncome = parseNonNegativeNumber_(p.defaultIncome);
+  PropertiesService.getScriptProperties().setProperty(
+    DEFAULT_INCOME_PROP_KEY,
+    String(defaultIncome)
+  );
+  return {
+    defaultIncome: defaultIncome
+  };
+}
+
 var BILL_PAYMENTS_HEADERS = [
   'id',
   'bill_id',
@@ -270,14 +297,19 @@ function getMonthlyBills(periodRaw) {
   });
 
   var totalCount = items.length;
+  var defaultIncome = getDefaultMonthlyIncome_();
+  var expense = paidTotal + unpaidTotal;
   var summary = {
     totalCount: totalCount,
     paidCount: paidCount,
     unpaidCount: totalCount - paidCount,
     paidTotal: paidTotal,
     unpaidTotal: unpaidTotal,
-    grandTotal: paidTotal + unpaidTotal,
-    estimatedTotal: estimatedTotal
+    grandTotal: expense,
+    estimatedTotal: estimatedTotal,
+    income: defaultIncome,
+    expense: expense,
+    remaining: defaultIncome - expense
   };
 
   var masters = rawMasters.map(sanitizeBillMaster_);
@@ -290,6 +322,7 @@ function getMonthlyBills(periodRaw) {
 
   return {
     period: period,
+    defaultIncome: defaultIncome,
     items: items,
     summary: summary,
     masters: masters

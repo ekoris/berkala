@@ -1885,6 +1885,20 @@ select {
   color: var(--accent);
 }
 
+.bills-metric-value.metric-negative {
+  color: var(--danger);
+}
+
+.bills-sub-summary {
+  margin-top: 8px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .bills-list {
   display: flex;
   flex-direction: column;

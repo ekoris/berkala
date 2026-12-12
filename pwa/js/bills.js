@@ -59,6 +59,7 @@
 
   const state = {
     period: getCurrentPeriod(),
+    defaultIncome: 0,
     items: [],
     masters: [],
     summary: {
@@ -68,7 +69,10 @@
       paidTotal: 0,
       unpaidTotal: 0,
       grandTotal: 0,
-      estimatedTotal: 0
+      estimatedTotal: 0,
+      income: 0,
+      expense: 0,
+      remaining: 0
     },
     filter: 'all',
     editingMaster: null,
@@ -95,14 +99,19 @@
     });
 
     const totalCount = state.items.length;
+    const income = Number(state.defaultIncome) || 0;
+    const expense = paidTotal + unpaidTotal;
     state.summary = {
       totalCount: totalCount,
       paidCount: paidCount,
       unpaidCount: totalCount - paidCount,
       paidTotal: paidTotal,
       unpaidTotal: unpaidTotal,
-      grandTotal: paidTotal + unpaidTotal,
-      estimatedTotal: estimatedTotal
+      grandTotal: expense,
+      estimatedTotal: estimatedTotal,
+      income: income,
+      expense: expense,
+      remaining: income - expense
     };
   }
 
@@ -112,6 +121,7 @@
         BILLS_CACHE_PREFIX + state.period,
         JSON.stringify({
           period: state.period,
+          defaultIncome: state.defaultIncome,
           items: state.items,
           summary: state.summary,
           masters: state.masters
@@ -152,9 +162,21 @@
     document.getElementById('bills-progress-pct').textContent = pct + '%';
     document.getElementById('bills-progress-fill').style.width = pct + '%';
 
+    document.getElementById('bills-income-total').textContent = formatRupiah(s.income);
+    document.getElementById('bills-grand-total').textContent = formatRupiah(s.expense);
+
+    const remEl = document.getElementById('bills-remaining-total');
+    remEl.classList.remove('metric-paid', 'metric-negative');
+    if (s.remaining < 0) {
+      remEl.textContent = '-' + formatRupiah(Math.abs(s.remaining));
+      remEl.classList.add('metric-negative');
+    } else {
+      remEl.textContent = formatRupiah(s.remaining);
+      remEl.classList.add('metric-paid');
+    }
+
     document.getElementById('bills-paid-total').textContent = formatRupiah(s.paidTotal);
     document.getElementById('bills-unpaid-total').textContent = formatRupiah(s.unpaidTotal);
-    document.getElementById('bills-grand-total').textContent = formatRupiah(s.grandTotal);
   }
 
   function renderFilterBar() {
@@ -365,6 +387,7 @@
         localStorage.getItem(BILLS_CACHE_PREFIX + state.period) || 'null'
       );
       if (cached && Array.isArray(cached.items)) {
+        state.defaultIncome = Number(cached.defaultIncome) || 0;
         state.items = cached.items;
         state.masters = cached.masters || [];
         recomputeSummary();
@@ -385,6 +408,7 @@
       const data = await window.BerKalaApi.callApi('getMonthlyBills', {
         period: state.period
       });
+      state.defaultIncome = Number(data.defaultIncome) || 0;
       state.items = data.items || [];
       state.masters = data.masters || [];
       recomputeSummary();
@@ -734,8 +758,16 @@
     document.getElementById('form-bill-payment').addEventListener('submit', submitBillPayment);
   }
 
+  function setDefaultIncome(amount) {
+    state.defaultIncome = Math.max(0, Math.round(Number(amount) || 0));
+    recomputeSummary();
+    saveCache();
+    renderSummary();
+  }
+
   window.BerKalaBills = {
     bindEvents: bindEvents,
-    loadInitial: loadBills
+    loadInitial: loadBills,
+    setDefaultIncome: setDefaultIncome
   };
 })(window);

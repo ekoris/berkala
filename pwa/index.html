@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.7.2">
+  <link rel="stylesheet" href="./css/style.css?v=1.8.0">
 </head>
 <body>
   <!-- Gate: Setup Awal / Login Google -->
@@ -300,17 +300,21 @@
             </div>
             <div class="bills-metrics">
               <div class="bills-metric">
-                <span class="bills-metric-label">Sudah</span>
-                <strong id="bills-paid-total" class="bills-metric-value metric-paid">Rp 0</strong>
+                <span class="bills-metric-label">Uang Masuk</span>
+                <strong id="bills-income-total" class="bills-metric-value metric-paid">Rp 0</strong>
               </div>
               <div class="bills-metric">
-                <span class="bills-metric-label">Belum</span>
-                <strong id="bills-unpaid-total" class="bills-metric-value metric-unpaid">Rp 0</strong>
+                <span class="bills-metric-label">Uang Keluar</span>
+                <strong id="bills-grand-total" class="bills-metric-value metric-unpaid">Rp 0</strong>
               </div>
               <div class="bills-metric">
-                <span class="bills-metric-label">Total</span>
-                <strong id="bills-grand-total" class="bills-metric-value">Rp 0</strong>
+                <span class="bills-metric-label">Uang Sisa</span>
+                <strong id="bills-remaining-total" class="bills-metric-value metric-paid">Rp 0</strong>
               </div>
+            </div>
+            <div class="bills-sub-summary">
+              <span>Sudah bayar: <strong id="bills-paid-total">Rp 0</strong></span>
+              <span>Belum bayar: <strong id="bills-unpaid-total">Rp 0</strong></span>
             </div>
           </div>
 
@@ -419,6 +423,19 @@
                   <input id="new-passcode-input" type="password" required minlength="6" autocomplete="new-password">
                 </div>
                 <button id="btn-submit-passcode" type="submit" class="btn btn-primary">Simpan PIN Baru</button>
+              </form>
+            </div>
+
+            <!-- Kartu Keuangan: Pemasukan Bulanan -->
+            <div class="settings-card">
+              <h2 class="card-heading">Keuangan: Pemasukan Bulanan</h2>
+              <p class="card-desc">Atur nominal default pemasukan bulanan keluarga untuk menghitung otomatis sisa uang pada tab Tagihan.</p>
+              <form id="form-finance-config" class="stack-form">
+                <div class="field">
+                  <label for="finance-default-income">Nominal Default Pemasukan Bulanan (Rp)</label>
+                  <input id="finance-default-income" type="number" min="0" step="1000" placeholder="Contoh: 10000000">
+                </div>
+                <button id="btn-save-finance" type="submit" class="btn btn-primary">Simpan Pemasukan</button>
               </form>
             </div>
 
@@ -911,13 +928,13 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.7.2"></script>
-  <script src="./js/api.js?v=1.7.2"></script>
-  <script src="./js/auth.js?v=1.7.2"></script>
-  <script src="./js/files.js?v=1.7.2"></script>
-  <script src="./js/notes.js?v=1.7.2"></script>
-  <script src="./js/bills.js?v=1.7.2"></script>
-  <script src="./js/family.js?v=1.7.2"></script>
-  <script src="./js/app.js?v=1.7.2"></script>
+  <script src="./config.js?v=1.8.0"></script>
+  <script src="./js/api.js?v=1.8.0"></script>
+  <script src="./js/auth.js?v=1.8.0"></script>
+  <script src="./js/files.js?v=1.8.0"></script>
+  <script src="./js/notes.js?v=1.8.0"></script>
+  <script src="./js/bills.js?v=1.8.0"></script>
+  <script src="./js/family.js?v=1.8.0"></script>
+  <script src="./js/app.js?v=1.8.0"></script>
 </body>
 </html>

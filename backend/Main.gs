@@ -18,7 +18,7 @@ function doGet() {
   return jsonResponse_({
     ok: true,
     app: 'BerKala',
-    version: '1.7.1',
+    version: '1.8.0',
     configured: configured
   });
 }
@@ -155,6 +155,12 @@ function doPost(e) {
         break;
       case 'toggleBillPayment':
         data = toggleBillPayment(payload, user.name);
+        break;
+      case 'getFinanceConfig':
+        data = getFinanceConfig();
+        break;
+      case 'saveFinanceConfig':
+        data = saveFinanceConfig(payload);
         break;
 
       // Pengingat Tagihan WhatsApp
