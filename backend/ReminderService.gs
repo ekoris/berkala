@@ -13,8 +13,8 @@ function getDefaultReminderConfig_() {
     waBaseUrl: DEFAULT_WA_BASE_URL,
     targetType: 'phone',
     target: '',
-    sendHour: 8,
-    daysBefore: [3, 1, 0],
+    sendHour: 5,
+    daysBefore: [0],
     includeOverdue: true,
     includeMonthlyStart: true,
     lastSentDate: '',
@@ -39,11 +39,11 @@ function readReminderConfig_() {
       sendHour:
         parsed.sendHour !== undefined && !isNaN(Number(parsed.sendHour))
           ? Math.max(0, Math.min(23, Math.round(Number(parsed.sendHour))))
-          : 8,
+          : 5,
       daysBefore:
         Array.isArray(parsed.daysBefore) && parsed.daysBefore.length > 0
           ? parsed.daysBefore.map(Number)
-          : [3, 1, 0],
+          : [0],
       includeOverdue:
         parsed.includeOverdue === undefined ? true : Boolean(parsed.includeOverdue),
       includeMonthlyStart:
@@ -169,6 +169,9 @@ function buildBillReminderMessage_(cfg, isTest) {
   var tz = 'Asia/Jakarta';
   var period = Utilities.formatDate(now, tz, 'yyyy-MM');
   var todayDay = parseInt(Utilities.formatDate(now, tz, 'd'), 10);
+  var yearNum = parseInt(Utilities.formatDate(now, tz, 'yyyy'), 10);
+  var monthNum = parseInt(Utilities.formatDate(now, tz, 'M'), 10);
+  var lastDayOfMonth = new Date(yearNum, monthNum, 0).getDate();
 
   var data = getMonthlyBills(period);
   var unpaidItems = (data.items || []).filter(function (item) {
@@ -181,7 +184,8 @@ function buildBillReminderMessage_(cfg, isTest) {
 
   unpaidItems.forEach(function (item) {
     if (item.dueDay) {
-      var diff = Number(item.dueDay) - todayDay;
+      var effectiveDueDay = Math.min(Number(item.dueDay), lastDayOfMonth);
+      var diff = effectiveDueDay - todayDay;
       if (diff < 0 && cfg.includeOverdue) {
         overdueList.push(item);
       } else if (cfg.daysBefore.indexOf(diff) !== -1) {
@@ -302,7 +306,7 @@ function saveReminderConfig(payload) {
   var sendHour =
     p.sendHour !== undefined && !isNaN(Number(p.sendHour))
       ? Math.max(0, Math.min(23, Math.round(Number(p.sendHour))))
-      : 8;
+      : 5;
 
   if (!waBaseUrl) {
     waBaseUrl = DEFAULT_WA_BASE_URL;
@@ -312,13 +316,30 @@ function saveReminderConfig(payload) {
   }
 
   var existing = readReminderConfig_();
+  var daysBefore = existing.daysBefore;
+  if (p.daysBefore !== undefined) {
+    var rawDays = Array.isArray(p.daysBefore)
+      ? p.daysBefore
+      : String(p.daysBefore).split(',');
+    var parsedDays = rawDays
+      .map(function (d) {
+        return Math.round(Number(String(d).trim()));
+      })
+      .filter(function (d) {
+        return !isNaN(d) && d >= 0 && d <= 31;
+      });
+    if (parsedDays.length > 0) {
+      daysBefore = parsedDays;
+    }
+  }
+
   var nextCfg = {
     enabled: enabled,
     waBaseUrl: waBaseUrl,
     targetType: targetType,
     target: target,
     sendHour: sendHour,
-    daysBefore: existing.daysBefore,
+    daysBefore: daysBefore,
     includeOverdue:
       p.includeOverdue === undefined ? existing.includeOverdue : Boolean(p.includeOverdue),
     includeMonthlyStart:

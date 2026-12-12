@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.7.0">
+  <link rel="stylesheet" href="./css/style.css?v=1.7.1">
 </head>
 <body>
   <!-- Gate: Setup Awal / Login Google -->
@@ -442,9 +442,10 @@
                   <div class="field">
                     <label for="reminder-send-hour">Jam Kirim (WIB)</label>
                     <select id="reminder-send-hour">
+                      <option value="5" selected>05:00 WIB</option>
                       <option value="6">06:00 WIB</option>
                       <option value="7">07:00 WIB</option>
-                      <option value="8" selected>08:00 WIB</option>
+                      <option value="8">08:00 WIB</option>
                       <option value="9">09:00 WIB</option>
                       <option value="10">10:00 WIB</option>
                       <option value="12">12:00 WIB</option>
@@ -454,6 +455,14 @@
                       <option value="21">21:00 WIB</option>
                     </select>
                   </div>
+                </div>
+                <div class="field">
+                  <label for="reminder-days-before">Kapan Dikirim</label>
+                  <select id="reminder-days-before">
+                    <option value="0" selected>Tepat di tanggal jatuh tempo (Hari-H)</option>
+                    <option value="1,0">H-1 &amp; Hari-H jatuh tempo</option>
+                    <option value="3,1,0">H-3, H-1, &amp; Hari-H jatuh tempo</option>
+                  </select>
                 </div>
                 <div class="field">
                   <label for="reminder-target">Nomor HP / Group ID Tujuan</label>
@@ -818,7 +827,7 @@
             </select>
           </div>
           <div class="field">
-            <label for="bill-master-due-day">Jatuh Tempo (Tgl)</label>
+            <label for="bill-master-due-day">Tgl Jatuh Tempo / Pengingat</label>
             <input id="bill-master-due-day" type="number" min="1" max="31" placeholder="1 - 31 (opsional)">
           </div>
         </div>
@@ -902,13 +911,13 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.7.0"></script>
-  <script src="./js/api.js?v=1.7.0"></script>
-  <script src="./js/auth.js?v=1.7.0"></script>
-  <script src="./js/files.js?v=1.7.0"></script>
-  <script src="./js/notes.js?v=1.7.0"></script>
-  <script src="./js/bills.js?v=1.7.0"></script>
-  <script src="./js/family.js?v=1.7.0"></script>
-  <script src="./js/app.js?v=1.7.0"></script>
+  <script src="./config.js?v=1.7.1"></script>
+  <script src="./js/api.js?v=1.7.1"></script>
+  <script src="./js/auth.js?v=1.7.1"></script>
+  <script src="./js/files.js?v=1.7.1"></script>
+  <script src="./js/notes.js?v=1.7.1"></script>
+  <script src="./js/bills.js?v=1.7.1"></script>
+  <script src="./js/family.js?v=1.7.1"></script>
+  <script src="./js/app.js?v=1.7.1"></script>
 </body>
 </html>

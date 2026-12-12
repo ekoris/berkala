@@ -492,11 +492,13 @@
   }
 
   function readReminderFormPayload() {
+    const daysRaw = document.getElementById('reminder-days-before').value || '0';
     return {
       enabled: document.getElementById('reminder-enabled').checked,
       targetType: document.getElementById('reminder-target-type').value,
       target: document.getElementById('reminder-target').value.trim(),
-      sendHour: Number(document.getElementById('reminder-send-hour').value || 8),
+      sendHour: Number(document.getElementById('reminder-send-hour').value || 5),
+      daysBefore: daysRaw.split(',').map((d) => Number(d.trim())),
       includeOverdue: document.getElementById('reminder-include-overdue').checked,
       includeMonthlyStart: document.getElementById('reminder-include-monthly-start').checked,
       waBaseUrl: document.getElementById('reminder-wa-url').value.trim()
@@ -509,8 +511,17 @@
     document.getElementById('reminder-target-type').value = cfg.targetType || 'phone';
     document.getElementById('reminder-target').value = cfg.target || '';
     document.getElementById('reminder-send-hour').value = String(
-      cfg.sendHour !== undefined ? cfg.sendHour : 8
+      cfg.sendHour !== undefined ? cfg.sendHour : 5
     );
+    const daysKey = Array.isArray(cfg.daysBefore) && cfg.daysBefore.length > 0
+      ? cfg.daysBefore.join(',')
+      : '0';
+    const daysSelect = document.getElementById('reminder-days-before');
+    if ([...daysSelect.options].some((o) => o.value === daysKey)) {
+      daysSelect.value = daysKey;
+    } else {
+      daysSelect.value = '0';
+    }
     document.getElementById('reminder-include-overdue').checked =
       cfg.includeOverdue !== false;
     document.getElementById('reminder-include-monthly-start').checked =
