@@ -243,120 +243,187 @@
       return;
     }
 
+    const CATEGORY_ORDER = [
+      'Utilitas',
+      'Rumah',
+      'Pendidikan',
+      'Cicilan',
+      'Langganan',
+      'Lainnya'
+    ];
+    const groupMap = new Map();
     filtered.forEach((item) => {
-      const row = document.createElement('article');
-      row.className = item.paid ? 'bill-item is-paid' : 'bill-item';
-
-      // Tombol centang
-      const checkBtn = document.createElement('button');
-      checkBtn.type = 'button';
-      checkBtn.className = item.paid ? 'bill-check-btn checked' : 'bill-check-btn';
-      checkBtn.setAttribute('aria-pressed', item.paid ? 'true' : 'false');
-      checkBtn.setAttribute(
-        'aria-label',
-        (item.paid ? 'Batalkan status lunas ' : 'Tandai lunas ') + item.name
-      );
-      checkBtn.innerHTML = item.paid
-        ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>'
-        : '';
-      checkBtn.addEventListener('click', () => quickTogglePaid(item));
-
-      // Bagian tengah: nama, kategori, meta
-      const info = document.createElement('div');
-      info.className = 'bill-info';
-
-      const titleRow = document.createElement('div');
-      titleRow.className = 'bill-title-row';
-
-      const nameEl = document.createElement('span');
-      nameEl.className = 'bill-name';
-      nameEl.textContent = item.name;
-      titleRow.appendChild(nameEl);
-
-      if (!item.isActive) {
-        const inactEl = document.createElement('span');
-        inactEl.className = 'bill-cat-pill inactive';
-        inactEl.textContent = 'Nonaktif';
-        titleRow.appendChild(inactEl);
+      const cat = String(item.category || '').trim() || 'Lainnya';
+      if (!groupMap.has(cat)) {
+        groupMap.set(cat, []);
       }
+      groupMap.get(cat).push(item);
+    });
 
-      info.appendChild(titleRow);
+    const sortedCategories = Array.from(groupMap.keys()).sort((a, b) => {
+      const ia = CATEGORY_ORDER.indexOf(a);
+      const ib = CATEGORY_ORDER.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b);
+    });
 
-      const metaRow = document.createElement('div');
-      metaRow.className = 'bill-meta-row';
+    sortedCategories.forEach((catName) => {
+      const groupItems = groupMap.get(catName);
+      let groupPaid = 0;
+      let groupTotal = 0;
+      groupItems.forEach((it) => {
+        if (it.paid) groupPaid++;
+        groupTotal += Number(it.paid ? it.actualAmount : it.estimatedAmount) || 0;
+      });
 
-      if (item.dueDay) {
-        const dueEl = document.createElement('span');
-        const overdue = isOverdue(item);
-        dueEl.className = overdue ? 'bill-due-badge overdue' : 'bill-due-badge';
-        dueEl.textContent = overdue ? 'Lewat tgl ' + item.dueDay : 'Tgl ' + item.dueDay;
-        metaRow.appendChild(dueEl);
-      }
+      const groupEl = document.createElement('section');
+      groupEl.className = 'bills-group';
 
-      if (item.notes) {
-        const noteBtn = document.createElement('button');
-        noteBtn.type = 'button';
-        noteBtn.className = 'bill-copy-chip';
-        noteBtn.title = 'Ketuk untuk menyalin: ' + item.notes;
-        noteBtn.textContent = item.notes;
-        noteBtn.addEventListener('click', async () => {
-          try {
-            await navigator.clipboard.writeText(item.notes);
-            window.BerKalaApp.showToast('Disalin: ' + item.notes);
-          } catch (err) {
-            window.BerKalaApp.showToast('Gagal menyalin catatan.', true);
-          }
-        });
-        metaRow.appendChild(noteBtn);
-      }
+      const groupHeader = document.createElement('div');
+      groupHeader.className = 'bills-group-header';
 
-      if (item.paymentNote) {
-        const pNote = document.createElement('span');
-        pNote.className = 'bill-payment-note';
-        pNote.textContent = 'Catatan: ' + item.paymentNote;
-        metaRow.appendChild(pNote);
-      }
+      const groupLeft = document.createElement('div');
+      groupLeft.className = 'bills-group-left';
 
-      if (metaRow.childNodes.length > 0) {
-        info.appendChild(metaRow);
-      }
+      const groupTitle = document.createElement('h3');
+      groupTitle.className = 'bills-group-title';
+      groupTitle.textContent = catName;
 
-      // Bagian kanan: nominal + tombol ubah detail pembayaran
-      const right = document.createElement('div');
-      right.className = 'bill-right';
+      const groupCount = document.createElement('span');
+      groupCount.className = 'bills-group-count';
+      groupCount.textContent = groupPaid + '/' + groupItems.length + ' Lunas';
 
-      const amountWrap = document.createElement('div');
-      amountWrap.className = 'bill-amount-wrap';
+      groupLeft.append(groupTitle, groupCount);
 
-      const displayAmount = item.paid ? item.actualAmount : item.estimatedAmount;
-      const amountEl = document.createElement('span');
-      amountEl.className = 'bill-amount';
-      amountEl.textContent = formatRupiah(displayAmount);
-      amountWrap.appendChild(amountEl);
+      const groupTotalEl = document.createElement('span');
+      groupTotalEl.className = 'bills-group-total';
+      groupTotalEl.textContent = formatRupiah(groupTotal);
 
-      if (
-        item.paid &&
-        item.estimatedAmount > 0 &&
-        Number(item.actualAmount) !== Number(item.estimatedAmount)
-      ) {
-        const estSub = document.createElement('span');
-        estSub.className = 'bill-amount-sub';
-        estSub.textContent = 'Est. ' + formatRupiah(item.estimatedAmount);
-        amountWrap.appendChild(estSub);
-      }
+      groupHeader.append(groupLeft, groupTotalEl);
 
-      const editPayBtn = document.createElement('button');
-      editPayBtn.type = 'button';
-      editPayBtn.className = 'note-icon-btn';
-      editPayBtn.title = 'Ubah nominal atau catatan pembayaran';
-      editPayBtn.setAttribute('aria-label', 'Detail pembayaran ' + item.name);
-      editPayBtn.innerHTML =
-        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
-      editPayBtn.addEventListener('click', () => openPaymentModal(item));
+      const groupItemsWrap = document.createElement('div');
+      groupItemsWrap.className = 'bills-group-items';
 
-      right.append(amountWrap, editPayBtn);
-      row.append(checkBtn, info, right);
-      list.appendChild(row);
+      groupItems.forEach((item) => {
+        const row = document.createElement('article');
+        row.className = item.paid ? 'bill-item is-paid' : 'bill-item';
+
+        // Tombol centang
+        const checkBtn = document.createElement('button');
+        checkBtn.type = 'button';
+        checkBtn.className = item.paid ? 'bill-check-btn checked' : 'bill-check-btn';
+        checkBtn.setAttribute('aria-pressed', item.paid ? 'true' : 'false');
+        checkBtn.setAttribute(
+          'aria-label',
+          (item.paid ? 'Batalkan status lunas ' : 'Tandai lunas ') + item.name
+        );
+        checkBtn.innerHTML = item.paid
+          ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>'
+          : '';
+        checkBtn.addEventListener('click', () => quickTogglePaid(item));
+
+        // Bagian tengah: nama, meta
+        const info = document.createElement('div');
+        info.className = 'bill-info';
+
+        const titleRow = document.createElement('div');
+        titleRow.className = 'bill-title-row';
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'bill-name';
+        nameEl.textContent = item.name;
+        titleRow.appendChild(nameEl);
+
+        if (!item.isActive) {
+          const inactEl = document.createElement('span');
+          inactEl.className = 'bill-cat-pill inactive';
+          inactEl.textContent = 'Nonaktif';
+          titleRow.appendChild(inactEl);
+        }
+
+        info.appendChild(titleRow);
+
+        const metaRow = document.createElement('div');
+        metaRow.className = 'bill-meta-row';
+
+        if (item.dueDay) {
+          const dueEl = document.createElement('span');
+          const overdue = isOverdue(item);
+          dueEl.className = overdue ? 'bill-due-badge overdue' : 'bill-due-badge';
+          dueEl.textContent = overdue ? 'Lewat tgl ' + item.dueDay : 'Tgl ' + item.dueDay;
+          metaRow.appendChild(dueEl);
+        }
+
+        if (item.notes) {
+          const noteBtn = document.createElement('button');
+          noteBtn.type = 'button';
+          noteBtn.className = 'bill-copy-chip';
+          noteBtn.title = 'Ketuk untuk menyalin: ' + item.notes;
+          noteBtn.textContent = item.notes;
+          noteBtn.addEventListener('click', async () => {
+            try {
+              await navigator.clipboard.writeText(item.notes);
+              window.BerKalaApp.showToast('Disalin: ' + item.notes);
+            } catch (err) {
+              window.BerKalaApp.showToast('Gagal menyalin catatan.', true);
+            }
+          });
+          metaRow.appendChild(noteBtn);
+        }
+
+        if (item.paymentNote) {
+          const pNote = document.createElement('span');
+          pNote.className = 'bill-payment-note';
+          pNote.textContent = 'Catatan: ' + item.paymentNote;
+          metaRow.appendChild(pNote);
+        }
+
+        if (metaRow.childNodes.length > 0) {
+          info.appendChild(metaRow);
+        }
+
+        // Bagian kanan: nominal + tombol ubah detail pembayaran
+        const right = document.createElement('div');
+        right.className = 'bill-right';
+
+        const amountWrap = document.createElement('div');
+        amountWrap.className = 'bill-amount-wrap';
+
+        const displayAmount = item.paid ? item.actualAmount : item.estimatedAmount;
+        const amountEl = document.createElement('span');
+        amountEl.className = 'bill-amount';
+        amountEl.textContent = formatRupiah(displayAmount);
+        amountWrap.appendChild(amountEl);
+
+        if (
+          item.paid &&
+          item.estimatedAmount > 0 &&
+          Number(item.actualAmount) !== Number(item.estimatedAmount)
+        ) {
+          const estSub = document.createElement('span');
+          estSub.className = 'bill-amount-sub';
+          estSub.textContent = 'Est. ' + formatRupiah(item.estimatedAmount);
+          amountWrap.appendChild(estSub);
+        }
+
+        const editPayBtn = document.createElement('button');
+        editPayBtn.type = 'button';
+        editPayBtn.className = 'note-icon-btn';
+        editPayBtn.title = 'Ubah nominal atau catatan pembayaran';
+        editPayBtn.setAttribute('aria-label', 'Detail pembayaran ' + item.name);
+        editPayBtn.innerHTML =
+          '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
+        editPayBtn.addEventListener('click', () => openPaymentModal(item));
+
+        right.append(amountWrap, editPayBtn);
+        row.append(checkBtn, info, right);
+        groupItemsWrap.appendChild(row);
+      });
+
+      groupEl.append(groupHeader, groupItemsWrap);
+      list.appendChild(groupEl);
     });
 
     showState('content');
@@ -512,7 +579,8 @@
     }
 
     const btn = document.getElementById('btn-submit-bill-payment');
-    btn.disabled = true;
+    window.BerKalaApp.setModalBusy(true);
+    window.BerKalaApp.setButtonLoading(btn, true, 'Menyimpan...');
 
     try {
       await window.BerKalaApi.callApi('toggleBillPayment', {
@@ -522,9 +590,9 @@
         actualAmount: actualAmount,
         note: note
       });
-      window.BerKalaApp.closeModal();
-      window.BerKalaApp.showToast('Pembayaran tagihan disimpan.');
       await loadBills();
+      window.BerKalaApp.closeModal(true);
+      window.BerKalaApp.showToast('Pembayaran tagihan disimpan.');
     } catch (err) {
       if (err && err.isNetworkError && window.BerKalaSync) {
         const target = state.editingPaymentItem;
@@ -544,13 +612,14 @@
           actualAmount: actualAmount,
           note: note
         });
-        window.BerKalaApp.closeModal();
+        window.BerKalaApp.closeModal(true);
         window.BerKalaApp.showToast('Pembayaran disimpan offline (akan sinkron saat online).');
       } else {
         window.BerKalaApp.showToast(err.message || 'Gagal menyimpan pembayaran.', true);
       }
     } finally {
-      btn.disabled = false;
+      window.BerKalaApp.setModalBusy(false);
+      window.BerKalaApp.setButtonLoading(btn, false);
     }
   }
 
@@ -615,7 +684,8 @@
     }
 
     const btn = document.getElementById('btn-submit-bill-master');
-    btn.disabled = true;
+    window.BerKalaApp.setModalBusy(true);
+    window.BerKalaApp.setButtonLoading(btn, true, 'Menyimpan...');
 
     try {
       const payload = {
@@ -638,15 +708,17 @@
 
       const reopenManage = state.returnToManageAfterMasterEdit;
       state.returnToManageAfterMasterEdit = false;
-      window.BerKalaApp.closeModal();
       await loadBills();
       if (reopenManage) {
         openManageMastersModal();
+      } else {
+        window.BerKalaApp.closeModal(true);
       }
     } catch (err) {
       window.BerKalaApp.showToast(err.message || 'Gagal menyimpan master tagihan.', true);
     } finally {
-      btn.disabled = false;
+      window.BerKalaApp.setModalBusy(false);
+      window.BerKalaApp.setButtonLoading(btn, false);
     }
   }
 

@@ -127,6 +127,9 @@
   function closeModal(force) {
     if (modalBusy && !force) return;
     setModalBusy(false);
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
     const backdrop = document.getElementById('modal-backdrop');
     backdrop.hidden = true;
     document.body.classList.remove('modal-open');
@@ -137,8 +140,12 @@
       window.BerKalaFiles.revokePreviewUrl();
     }
     activeModalId = '';
-    if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
-      lastFocusedEl.focus();
+    if (lastFocusedEl && lastFocusedEl.isConnected && typeof lastFocusedEl.focus === 'function') {
+      try {
+        lastFocusedEl.focus({ preventScroll: true });
+      } catch (err) {
+        // Abaikan jika browser tidak mendukung preventScroll
+      }
     }
   }
 

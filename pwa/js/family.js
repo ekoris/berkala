@@ -202,7 +202,8 @@
     }
 
     const btn = document.getElementById('btn-submit-member');
-    btn.disabled = true;
+    window.BerKalaApp.setModalBusy(true);
+    window.BerKalaApp.setButtonLoading(btn, true, 'Menyimpan...');
 
     try {
       if (state.editingMember) {
@@ -225,12 +226,13 @@
         });
         window.BerKalaApp.showToast('Anggota keluarga berhasil ditambahkan.');
       }
-      window.BerKalaApp.closeModal();
       await loadMembers();
+      window.BerKalaApp.closeModal(true);
     } catch (err) {
       window.BerKalaApp.showToast(err.message || 'Gagal menyimpan data anggota.', true);
     } finally {
-      btn.disabled = false;
+      window.BerKalaApp.setModalBusy(false);
+      window.BerKalaApp.setButtonLoading(btn, false);
     }
   }
 

@@ -709,7 +709,7 @@
         res = await window.BerKalaApi.callApi('createAgenda', payload);
       }
 
-      window.BerKalaApp.setModalBusy(false);
+      await loadAgendas({ skipCache: true });
       window.BerKalaApp.closeModal(true);
 
       if (res.calendarWarning) {
@@ -733,8 +733,6 @@
           state.editingAgenda ? 'Agenda berhasil diperbarui.' : 'Agenda berhasil ditambahkan.'
         );
       }
-
-      await loadAgendas({ skipCache: true });
     } catch (err) {
       if (err && err.isNetworkError && window.BerKalaSync) {
         const now = new Date().toISOString();
