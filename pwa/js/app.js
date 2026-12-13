@@ -121,6 +121,7 @@
     });
     backdrop.hidden = false;
     activeModalId = modalId;
+    document.body.classList.add('modal-open');
   }
 
   function closeModal(force) {
@@ -128,6 +129,7 @@
     setModalBusy(false);
     const backdrop = document.getElementById('modal-backdrop');
     backdrop.hidden = true;
+    document.body.classList.remove('modal-open');
     backdrop.querySelectorAll('.modal').forEach((m) => {
       m.hidden = true;
     });

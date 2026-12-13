@@ -21,6 +21,8 @@
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --bottom-nav-h: 64px;
   --sidebar-w: 240px;
+  --input-bg: #FFFFFF;
+  --input-border: #C4BEB0;
 }
 
 [data-theme="dark"] {
@@ -39,6 +41,8 @@
   --danger-soft: #3E1B19;
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.5);
+  --input-bg: #232D27;
+  --input-border: #425249;
 }
 
 *,
@@ -81,8 +85,14 @@ input,
 textarea,
 select {
   font-family: inherit;
-  font-size: 1rem;
+  font-size: 16px;
   color: inherit;
+  touch-action: manipulation;
+}
+
+body.modal-open {
+  overflow: hidden;
+  touch-action: none;
 }
 
 input,
@@ -217,10 +227,48 @@ textarea {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
-  background: var(--bg);
+  background: var(--input-bg);
   color: var(--ink);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--input-border);
   border-radius: var(--radius-sm);
+  font-size: 16px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.field input::placeholder,
+.field textarea::placeholder,
+.inline-add-label input::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+  font-weight: 400;
+}
+
+.field input:focus,
+.field textarea:focus,
+.field select:focus,
+.inline-add-label input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(30, 77, 59, 0.16);
+}
+
+[data-theme="dark"] .field input:focus,
+[data-theme="dark"] .field textarea:focus,
+[data-theme="dark"] .field select:focus,
+[data-theme="dark"] .inline-add-label input:focus {
+  box-shadow: 0 0 0 3px rgba(60, 141, 107, 0.24);
+}
+
+.field input:disabled,
+.field textarea:disabled,
+.field select:disabled,
+.field input[readonly],
+.field textarea[readonly] {
+  background: var(--surface-alt);
+  color: var(--muted);
+  border-color: var(--border);
+  opacity: 0.78;
+  cursor: not-allowed;
 }
 
 .field textarea {
@@ -1557,6 +1605,8 @@ textarea {
   align-items: flex-end;
   justify-content: center;
   padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  touch-action: none;
+  overscroll-behavior: contain;
 }
 
 .modal {
@@ -1570,6 +1620,8 @@ textarea {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
   overflow: hidden;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
 }
 
 .modal-lg {
@@ -1617,6 +1669,9 @@ textarea {
 .modal-body {
   padding: 18px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
 }
 
 .modal-footer {
