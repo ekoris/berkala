@@ -317,13 +317,12 @@
         metaRow.appendChild(noteBtn);
       }
 
-      if (item.paid && (item.paidBy || item.paidAt)) {
+      if (item.paid) {
         const paidStamp = document.createElement('span');
         paidStamp.className = 'bill-paid-stamp';
-        const parts = ['Lunas'];
-        if (item.paidBy) parts.push('oleh ' + item.paidBy);
-        if (item.paidAt) parts.push('(' + formatShortDate(item.paidAt) + ')');
-        paidStamp.textContent = parts.join(' ');
+        paidStamp.textContent = item.paidAt
+          ? 'Lunas (' + formatShortDate(item.paidAt) + ')'
+          : 'Lunas';
         metaRow.appendChild(paidStamp);
       }
 

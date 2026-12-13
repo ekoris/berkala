@@ -2219,11 +2219,6 @@ textarea {
   background: var(--surface-alt);
 }
 
-.bill-item.is-paid .bill-name {
-  text-decoration: line-through;
-  color: var(--muted);
-}
-
 .bill-check-btn {
   width: 28px;
   height: 28px;
