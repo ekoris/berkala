@@ -430,7 +430,6 @@
         window.BerKalaSync.markSynced();
       }
       renderSummary();
-      renderFilterBar();
       renderBillsList();
       if (!document.getElementById('bills-manage-panel').hidden) {
         renderManageMastersList();
@@ -465,7 +464,6 @@
     }
     recomputeSummary();
     renderSummary();
-    renderFilterBar();
     renderBillsList();
 
     try {
