@@ -445,6 +445,9 @@
         renderSummary();
         renderFilterBar();
         renderBillsList();
+        if (!document.getElementById('bills-manage-panel').hidden) {
+          renderManageMastersList();
+        }
         hasCache = true;
       }
     } catch (err) {
@@ -470,6 +473,9 @@
       renderSummary();
       renderFilterBar();
       renderBillsList();
+      if (!document.getElementById('bills-manage-panel').hidden) {
+        renderManageMastersList();
+      }
     } catch (err) {
       if (!hasCache) {
         showState('error', err.message || 'Gagal memuat tagihan bulanan.');
@@ -520,6 +526,9 @@
       renderSummary();
       renderFilterBar();
       renderBillsList();
+      if (!document.getElementById('bills-manage-panel').hidden) {
+        renderManageMastersList();
+      }
     } catch (err) {
       if (err && err.isNetworkError && window.BerKalaSync) {
         window.BerKalaSync.enqueue('toggleBillPayment', {
@@ -624,17 +633,69 @@
   }
 
   /* ---- Modal: Tambah / Edit Master Tagihan ---- */
-  function openBillMasterModal(master, fromManageModal) {
+  const DEFAULT_CATEGORIES = [
+    'Utilitas',
+    'Rumah',
+    'Pendidikan',
+    'Cicilan',
+    'Langganan',
+    'Lainnya'
+  ];
+
+  function getAvailableCategories() {
+    const seen = new Set(DEFAULT_CATEGORIES);
+    const list = DEFAULT_CATEGORIES.slice();
+    state.masters.forEach((m) => {
+      const cat = String(m.category || '').trim();
+      if (cat && !seen.has(cat)) {
+        seen.add(cat);
+        list.push(cat);
+      }
+    });
+    return list;
+  }
+
+  function renderCategorySuggestions(activeValue) {
+    const datalist = document.getElementById('bill-category-suggestions');
+    const chipsWrap = document.getElementById('bill-category-chips');
+    const input = document.getElementById('bill-master-category');
+    if (!datalist || !chipsWrap || !input) return;
+
+    const current = String(activeValue !== undefined ? activeValue : input.value || '').trim();
+    const cats = getAvailableCategories();
+
+    datalist.innerHTML = '';
+    chipsWrap.innerHTML = '';
+
+    cats.forEach((cat) => {
+      const opt = document.createElement('option');
+      opt.value = cat;
+      datalist.appendChild(opt);
+
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className =
+        cat.toLowerCase() === current.toLowerCase() ? 'picker-chip selected' : 'picker-chip';
+      chip.textContent = cat;
+      chip.addEventListener('click', () => {
+        input.value = cat;
+        renderCategorySuggestions(cat);
+      });
+      chipsWrap.appendChild(chip);
+    });
+  }
+
+  function openBillMasterModal(master, fromManagePanel) {
     state.editingMaster = master || null;
-    state.returnToManageAfterMasterEdit = Boolean(fromManageModal);
+    state.returnToManageAfterMasterEdit = Boolean(fromManagePanel);
 
     document.getElementById('modal-bill-master-title').textContent = master
       ? 'Ubah Master Tagihan'
       : 'Tambah Master Tagihan';
     document.getElementById('bill-master-name').value = master ? master.name : '';
-    document.getElementById('bill-master-category').value = master
-      ? master.category || 'Utilitas'
-      : 'Utilitas';
+    const catValue = master ? master.category || 'Utilitas' : 'Utilitas';
+    document.getElementById('bill-master-category').value = catValue;
+    renderCategorySuggestions(catValue);
     window.BerKalaApp.setMoneyInputValue(
       'bill-master-amount',
       master && master.estimatedAmount > 0 ? master.estimatedAmount : 0,
@@ -657,7 +718,7 @@
   async function submitBillMaster(e) {
     e.preventDefault();
     const name = document.getElementById('bill-master-name').value.trim();
-    const category = document.getElementById('bill-master-category').value;
+    const category = document.getElementById('bill-master-category').value.trim() || 'Lainnya';
     const estimatedAmount = window.BerKalaApp.parseMoneyInput('bill-master-amount');
     const dueDayRaw = document.getElementById('bill-master-due-day').value.trim();
     const notes = document.getElementById('bill-master-notes').value.trim();
@@ -710,10 +771,9 @@
       state.returnToManageAfterMasterEdit = false;
       await loadBills();
       if (reopenManage) {
-        openManageMastersModal();
-      } else {
-        window.BerKalaApp.closeModal(true);
+        renderManageMastersList();
       }
+      window.BerKalaApp.closeModal(true);
     } catch (err) {
       window.BerKalaApp.showToast(err.message || 'Gagal menyimpan master tagihan.', true);
     } finally {
@@ -777,7 +837,7 @@
       toggleBtn.className = 'mini-action';
       toggleBtn.textContent = m.isActive ? 'Nonaktifkan' : 'Aktifkan';
       toggleBtn.addEventListener('click', async () => {
-        toggleBtn.disabled = true;
+        window.BerKalaApp.setButtonLoading(toggleBtn, true, 'Menyimpan...');
         try {
           await window.BerKalaApi.callApi('updateBillMaster', {
             id: m.id,
@@ -790,7 +850,9 @@
           renderManageMastersList();
         } catch (err) {
           window.BerKalaApp.showToast(err.message || 'Gagal mengubah status tagihan.', true);
-          toggleBtn.disabled = false;
+          if (toggleBtn.isConnected) {
+            window.BerKalaApp.setButtonLoading(toggleBtn, false);
+          }
         }
       });
 
@@ -807,7 +869,7 @@
             await window.BerKalaApi.callApi('deleteBillMaster', { id: m.id });
             window.BerKalaApp.showToast('Master tagihan "' + m.name + '" dihapus.');
             await loadBills();
-            openManageMastersModal();
+            renderManageMastersList();
           }
         );
       });
@@ -818,9 +880,16 @@
     });
   }
 
-  function openManageMastersModal() {
-    renderManageMastersList();
-    window.BerKalaApp.openModal('modal-bills-manage');
+  function showManageMastersPanel(show) {
+    const monthlyPanel = document.getElementById('bills-monthly-panel');
+    const managePanel = document.getElementById('bills-manage-panel');
+    if (monthlyPanel && managePanel) {
+      monthlyPanel.hidden = Boolean(show);
+      managePanel.hidden = !show;
+    }
+    if (show) {
+      renderManageMastersList();
+    }
   }
 
   function bindEvents() {
@@ -846,10 +915,17 @@
       .addEventListener('click', () => openBillMasterModal(null, false));
     document
       .getElementById('btn-manage-bills-master')
-      .addEventListener('click', openManageMastersModal);
+      .addEventListener('click', () => showManageMastersPanel(true));
+    document
+      .getElementById('btn-bills-manage-back')
+      .addEventListener('click', () => showManageMastersPanel(false));
     document
       .getElementById('btn-manage-add-bill')
       .addEventListener('click', () => openBillMasterModal(null, true));
+
+    document.getElementById('bill-master-category').addEventListener('input', (e) => {
+      renderCategorySuggestions(e.target.value);
+    });
 
     document.getElementById('form-bill-master').addEventListener('submit', submitBillMaster);
     document.getElementById('form-bill-payment').addEventListener('submit', submitBillPayment);

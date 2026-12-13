@@ -2436,6 +2436,25 @@ textarea {
   gap: 12px;
 }
 
+.bills-manage-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bill-category-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.bill-category-chips .picker-chip {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 0.78rem;
+}
+
 .bills-manage-toolbar {
   display: flex;
   align-items: center;

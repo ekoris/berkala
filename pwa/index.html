@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.11.6">
+  <link rel="stylesheet" href="./css/style.css?v=1.11.7">
 </head>
 <body>
   <!-- Splash Loading Awal (sebelum sesi terverifikasi) -->
@@ -319,75 +319,99 @@
 
         <!-- TAB 3: TAGIHAN BULANAN (GOOGLE SHEETS) -->
         <section id="view-bills" class="tab-view" hidden>
-          <div class="bills-header">
-            <div class="bills-period-nav" aria-label="Pilih Bulan Tagihan">
-              <button id="btn-bills-prev-month" type="button" class="icon-btn" aria-label="Bulan sebelumnya" title="Bulan sebelumnya">
-                <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <polyline points="15 18 9 12 15 6"/>
-                </svg>
-              </button>
-              <div class="bills-period-center">
-                <h2 id="bills-period-label" class="bills-period-label">-</h2>
-                <button id="btn-bills-today" type="button" class="btn-link-sm" hidden>Ke Bulan Ini</button>
+          <div id="bills-monthly-panel">
+            <div class="bills-header">
+              <div class="bills-period-nav" aria-label="Pilih Bulan Tagihan">
+                <button id="btn-bills-prev-month" type="button" class="icon-btn" aria-label="Bulan sebelumnya" title="Bulan sebelumnya">
+                  <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polyline points="15 18 9 12 15 6"/>
+                  </svg>
+                </button>
+                <div class="bills-period-center">
+                  <h2 id="bills-period-label" class="bills-period-label">-</h2>
+                  <button id="btn-bills-today" type="button" class="btn-link-sm" hidden>Ke Bulan Ini</button>
+                </div>
+                <button id="btn-bills-next-month" type="button" class="icon-btn" aria-label="Bulan berikutnya" title="Bulan berikutnya">
+                  <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polyline points="9 18 15 12 9 6"/>
+                  </svg>
+                </button>
               </div>
-              <button id="btn-bills-next-month" type="button" class="icon-btn" aria-label="Bulan berikutnya" title="Bulan berikutnya">
-                <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <polyline points="9 18 15 12 9 6"/>
-                </svg>
-              </button>
-            </div>
-            <div class="toolbar-actions">
-              <button id="btn-manage-bills-master" type="button" class="btn btn-secondary">Master Tagihan</button>
-              <button id="btn-new-bill-master" type="button" class="btn btn-primary">+ Tagihan</button>
-            </div>
-          </div>
-
-          <!-- Ringkasan Bulan Ini -->
-          <div id="bills-summary-card" class="bills-summary-card" hidden>
-            <div class="bills-summary-top">
-              <span id="bills-progress-text" class="bills-progress-text">0 / 0 Lunas</span>
-              <span id="bills-progress-pct" class="bills-progress-pct">0%</span>
-            </div>
-            <div class="bills-progress-track" aria-hidden="true">
-              <div id="bills-progress-fill" class="bills-progress-fill" style="width: 0%;"></div>
-            </div>
-            <div class="bills-metrics">
-              <div class="bills-metric">
-                <span class="bills-metric-label">Uang Masuk</span>
-                <strong id="bills-income-total" class="bills-metric-value metric-paid">Rp 0</strong>
-              </div>
-              <div class="bills-metric">
-                <span class="bills-metric-label">Uang Keluar</span>
-                <strong id="bills-grand-total" class="bills-metric-value metric-unpaid">Rp 0</strong>
-              </div>
-              <div class="bills-metric">
-                <span class="bills-metric-label">Uang Sisa</span>
-                <strong id="bills-remaining-total" class="bills-metric-value metric-paid">Rp 0</strong>
+              <div class="toolbar-actions">
+                <button id="btn-manage-bills-master" type="button" class="btn btn-secondary">Master Tagihan</button>
+                <button id="btn-new-bill-master" type="button" class="btn btn-primary">+ Tagihan</button>
               </div>
             </div>
-            <div class="bills-sub-summary">
-              <span>Sudah bayar: <strong id="bills-paid-total">Rp 0</strong></span>
-              <span>Belum bayar: <strong id="bills-unpaid-total">Rp 0</strong></span>
+
+            <!-- Ringkasan Bulan Ini -->
+            <div id="bills-summary-card" class="bills-summary-card" hidden>
+              <div class="bills-summary-top">
+                <span id="bills-progress-text" class="bills-progress-text">0 / 0 Lunas</span>
+                <span id="bills-progress-pct" class="bills-progress-pct">0%</span>
+              </div>
+              <div class="bills-progress-track" aria-hidden="true">
+                <div id="bills-progress-fill" class="bills-progress-fill" style="width: 0%;"></div>
+              </div>
+              <div class="bills-metrics">
+                <div class="bills-metric">
+                  <span class="bills-metric-label">Uang Masuk</span>
+                  <strong id="bills-income-total" class="bills-metric-value metric-paid">Rp 0</strong>
+                </div>
+                <div class="bills-metric">
+                  <span class="bills-metric-label">Uang Keluar</span>
+                  <strong id="bills-grand-total" class="bills-metric-value metric-unpaid">Rp 0</strong>
+                </div>
+                <div class="bills-metric">
+                  <span class="bills-metric-label">Uang Sisa</span>
+                  <strong id="bills-remaining-total" class="bills-metric-value metric-paid">Rp 0</strong>
+                </div>
+              </div>
+              <div class="bills-sub-summary">
+                <span>Sudah bayar: <strong id="bills-paid-total">Rp 0</strong></span>
+                <span>Belum bayar: <strong id="bills-unpaid-total">Rp 0</strong></span>
+              </div>
             </div>
+
+            <div id="bills-filter-bar" class="label-filter-bar" role="tablist" aria-label="Filter status tagihan"></div>
+
+            <!-- State Loading / Error / Empty -->
+            <div id="bills-loading" class="state-box" hidden>
+              <div class="spinner" aria-hidden="true"></div>
+              <p>Memuat daftar tagihan bulanan...</p>
+            </div>
+            <div id="bills-error" class="state-box state-error" hidden>
+              <p id="bills-error-msg">Gagal memuat daftar tagihan.</p>
+              <button id="btn-bills-retry" type="button" class="btn btn-secondary">Coba Lagi</button>
+            </div>
+            <div id="bills-empty" class="state-box" hidden>
+              <p id="bills-empty-msg">Belum ada master tagihan rutin. Tambahkan tagihan pertama Anda.</p>
+              <button id="btn-empty-bill-master" type="button" class="btn btn-primary">+ Tambah Tagihan</button>
+            </div>
+
+            <div id="bills-list" class="bills-list" hidden></div>
           </div>
 
-          <div id="bills-filter-bar" class="label-filter-bar" role="tablist" aria-label="Filter status tagihan"></div>
-
-          <!-- State Loading / Error / Empty -->
-          <div id="bills-loading" class="state-box" hidden>
-            <div class="spinner" aria-hidden="true"></div>
-            <p>Memuat daftar tagihan bulanan...</p>
+          <!-- Sub-halaman Inline: Kelola Master Tagihan -->
+          <div id="bills-manage-panel" class="bills-manage-panel" hidden>
+            <div class="category-back-bar">
+              <div class="back-bar-left">
+                <button id="btn-bills-manage-back" type="button" class="icon-btn" aria-label="Kembali ke tagihan bulanan">
+                  <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polyline points="15 18 9 12 15 6"/>
+                  </svg>
+                </button>
+                <div class="back-bar-titles">
+                  <h2 class="current-folder-heading">Kelola Master Tagihan</h2>
+                  <span class="current-folder-parent">Daftar tagihan rutin bulanan keluarga</span>
+                </div>
+              </div>
+              <div class="back-bar-actions">
+                <button id="btn-manage-add-bill" type="button" class="btn btn-primary btn-sm">+ Tambah</button>
+              </div>
+            </div>
+            <p class="muted-note">Nonaktifkan tagihan jika sudah tidak dipakai agar riwayat bulan lalu tetap aman.</p>
+            <div id="bills-manage-list" class="bills-manage-list"></div>
           </div>
-          <div id="bills-error" class="state-box state-error" hidden>
-            <p id="bills-error-msg">Gagal memuat daftar tagihan.</p>
-            <button id="btn-bills-retry" type="button" class="btn btn-secondary">Coba Lagi</button>
-          </div>
-          <div id="bills-empty" class="state-box" hidden>
-            <p id="bills-empty-msg">Belum ada master tagihan rutin. Tambahkan tagihan pertama Anda.</p>
-            <button id="btn-empty-bill-master" type="button" class="btn btn-primary">+ Tambah Tagihan</button>
-          </div>
-
-          <div id="bills-list" class="bills-list" hidden></div>
         </section>
 
         <!-- TAB: AGENDA KELUARGA (GOOGLE SHEETS & GOOGLE CALENDAR) -->
@@ -1000,14 +1024,9 @@
         <div class="field-row-2">
           <div class="field">
             <label for="bill-master-category">Kategori</label>
-            <select id="bill-master-category">
-              <option value="Utilitas">Utilitas</option>
-              <option value="Rumah">Rumah</option>
-              <option value="Pendidikan">Pendidikan</option>
-              <option value="Cicilan">Cicilan</option>
-              <option value="Langganan">Langganan</option>
-              <option value="Lainnya">Lainnya</option>
-            </select>
+            <input id="bill-master-category" type="text" list="bill-category-suggestions" required placeholder="Pilih atau ketik kategori">
+            <datalist id="bill-category-suggestions"></datalist>
+            <div id="bill-category-chips" class="bill-category-chips" aria-label="Pilihan cepat kategori"></div>
           </div>
           <div class="field">
             <label for="bill-master-due-day">Tgl Jatuh Tempo / Pengingat</label>
@@ -1034,21 +1053,6 @@
           <button id="btn-submit-bill-master" type="submit" class="btn btn-primary">Simpan Tagihan</button>
         </div>
       </form>
-    </div>
-
-    <!-- Modal: Kelola Data Master Tagihan -->
-    <div id="modal-bills-manage" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="modal-bills-manage-title" hidden>
-      <div class="modal-header">
-        <h2 id="modal-bills-manage-title" class="modal-title">Kelola Master Tagihan</h2>
-        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
-      </div>
-      <div class="modal-body stack-form">
-        <div class="bills-manage-toolbar">
-          <p class="muted-note">Daftar tagihan rutin bulanan keluarga. Nonaktifkan tagihan jika sudah tidak dipakai agar riwayat bulan lalu tetap aman.</p>
-          <button id="btn-manage-add-bill" type="button" class="btn btn-primary btn-sm">+ Tambah</button>
-        </div>
-        <div id="bills-manage-list" class="bills-manage-list"></div>
-      </div>
     </div>
 
     <!-- Modal: Detail Pembayaran Bulan Ini -->
@@ -1250,14 +1254,14 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.11.6"></script>
-  <script src="./js/api.js?v=1.11.6"></script>
-  <script src="./js/auth.js?v=1.11.6"></script>
-  <script src="./js/files.js?v=1.11.6"></script>
-  <script src="./js/notes.js?v=1.11.6"></script>
-  <script src="./js/bills.js?v=1.11.6"></script>
-  <script src="./js/agenda.js?v=1.11.6"></script>
-  <script src="./js/family.js?v=1.11.6"></script>
-  <script src="./js/app.js?v=1.11.6"></script>
+  <script src="./config.js?v=1.11.7"></script>
+  <script src="./js/api.js?v=1.11.7"></script>
+  <script src="./js/auth.js?v=1.11.7"></script>
+  <script src="./js/files.js?v=1.11.7"></script>
+  <script src="./js/notes.js?v=1.11.7"></script>
+  <script src="./js/bills.js?v=1.11.7"></script>
+  <script src="./js/agenda.js?v=1.11.7"></script>
+  <script src="./js/family.js?v=1.11.7"></script>
+  <script src="./js/app.js?v=1.11.7"></script>
 </body>
 </html>
