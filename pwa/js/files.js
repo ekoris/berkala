@@ -4,6 +4,7 @@
 (function (window) {
   const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
   const DRIVE_CACHE_KEY = 'berkala_drive_cache_v1';
+  const FILES_VIEW_KEY = 'berkala_files_view_v1';
 
   const state = {
     currentFolderId: '',
@@ -18,12 +19,15 @@
     allFolders: null,
     searchQuery: '',
     activeTag: '',
+    viewMode: localStorage.getItem(FILES_VIEW_KEY) === 'grid' ? 'grid' : 'list',
     selectedUploadFile: null,
     activePreviewBlobUrl: '',
     activePreviewMeta: null
   };
 
   let searchTimer = null;
+  const thumbnailCache = new Map();
+  let filesRenderToken = 0;
 
   function readDriveCacheMap() {
     try {
@@ -320,9 +324,226 @@
     });
   }
 
+  function syncViewToggleUi() {
+    const isGrid = state.viewMode === 'grid';
+    const listBtn = document.getElementById('btn-files-view-list');
+    const gridBtn = document.getElementById('btn-files-view-grid');
+    const filesList = document.getElementById('files-list');
+
+    if (listBtn) {
+      listBtn.classList.toggle('active', !isGrid);
+      listBtn.setAttribute('aria-pressed', !isGrid ? 'true' : 'false');
+    }
+    if (gridBtn) {
+      gridBtn.classList.toggle('active', isGrid);
+      gridBtn.setAttribute('aria-pressed', isGrid ? 'true' : 'false');
+    }
+    if (filesList) {
+      filesList.classList.toggle('is-grid', isGrid);
+    }
+  }
+
+  function setViewMode(mode) {
+    const resolved = mode === 'grid' ? 'grid' : 'list';
+    if (state.viewMode === resolved) return;
+    state.viewMode = resolved;
+    try {
+      localStorage.setItem(FILES_VIEW_KEY, resolved);
+    } catch (err) {
+      // Abaikan jika storage penuh
+    }
+    syncViewToggleUi();
+    renderDriveItems();
+  }
+
+  function openFileActions(file) {
+    openItemActions(file.name, [
+      { label: 'Buka / Pratinjau', onClick: () => openPreviewModal(file) },
+      { label: 'Atur Tag', onClick: () => openFileTagsModal(file) },
+      { label: 'Unduh Berkas', onClick: () => triggerDirectDownload(file) },
+      { label: 'Ubah Nama', onClick: () => openRenameFileModal(file) },
+      { label: 'Pindah Folder', onClick: () => openMoveModal('file', file) },
+      { label: 'Hapus Berkas', danger: true, onClick: () => confirmDeleteFile(file) }
+    ]);
+  }
+
+  function createFilePlaceholder(file) {
+    const wrap = document.createElement('div');
+    wrap.className = 'file-card-placeholder';
+
+    const mime = file.mimeType || '';
+    let svgInner =
+      '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>' +
+      '<polyline points="14 2 14 8 20 8"/>';
+    if (mime.startsWith('image/')) {
+      svgInner =
+        '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>' +
+        '<circle cx="8.5" cy="8.5" r="1.5"/>' +
+        '<polyline points="21 15 16 10 5 21"/>';
+    } else if (mime === 'application/pdf') {
+      svgInner =
+        '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>' +
+        '<polyline points="14 2 14 8 20 8"/>' +
+        '<line x1="8" y1="13" x2="16" y2="13"/>' +
+        '<line x1="8" y1="17" x2="13" y2="17"/>';
+    }
+
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('width', '32');
+    icon.setAttribute('height', '32');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('fill', 'none');
+    icon.setAttribute('stroke', 'currentColor');
+    icon.setAttribute('stroke-width', '1.75');
+    icon.setAttribute('stroke-linecap', 'round');
+    icon.setAttribute('stroke-linejoin', 'round');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = svgInner;
+
+    const ext = document.createElement('span');
+    ext.className = 'file-card-ext';
+    ext.textContent = getFileBadgeText(file.mimeType, file.name);
+
+    wrap.append(icon, ext);
+    return wrap;
+  }
+
+  function applyThumbnailToPreview(previewEl, file, dataUrl) {
+    previewEl.classList.remove('is-loading-thumb');
+    previewEl.innerHTML = '';
+
+    if (dataUrl) {
+      const img = document.createElement('img');
+      img.className = 'file-card-thumb';
+      img.src = dataUrl;
+      img.alt = file.name;
+      img.loading = 'lazy';
+
+      const badge = document.createElement('span');
+      badge.className = 'file-card-type-badge';
+      badge.textContent = getFileBadgeText(file.mimeType, file.name);
+
+      previewEl.append(img, badge);
+    } else {
+      previewEl.appendChild(createFilePlaceholder(file));
+    }
+  }
+
+  async function loadThumbnailsForFiles(filesToRender, token) {
+    const missing = filesToRender.filter((f) => !thumbnailCache.has(f.id));
+    if (missing.length === 0) return;
+
+    const BATCH_SIZE = 6;
+    for (let i = 0; i < missing.length; i += BATCH_SIZE) {
+      if (token !== filesRenderToken || state.viewMode !== 'grid') return;
+
+      const batch = missing.slice(i, i + BATCH_SIZE);
+      const batchIds = batch.map((f) => f.id);
+
+      try {
+        const res = await window.BerKalaApi.callApi('getFileThumbnails', {
+          fileIds: batchIds
+        });
+        const thumbs = (res && res.thumbnails) || {};
+
+        batch.forEach((file) => {
+          const url = thumbs[file.id] || '';
+          thumbnailCache.set(file.id, url);
+
+          if (token !== filesRenderToken || state.viewMode !== 'grid') return;
+          const previewEl = document.querySelector(
+            '[data-thumb-file-id="' + CSS.escape(file.id) + '"]'
+          );
+          if (previewEl) {
+            applyThumbnailToPreview(previewEl, file, url);
+          }
+        });
+      } catch (err) {
+        if (token !== filesRenderToken || state.viewMode !== 'grid') return;
+        batch.forEach((file) => {
+          const previewEl = document.querySelector(
+            '[data-thumb-file-id="' + CSS.escape(file.id) + '"]'
+          );
+          if (previewEl) {
+            previewEl.classList.remove('is-loading-thumb');
+          }
+        });
+      }
+    }
+  }
+
   function renderFilesList(filesToRender) {
+    const token = ++filesRenderToken;
+    syncViewToggleUi();
+
     const filesList = document.getElementById('files-list');
     filesList.innerHTML = '';
+
+    if (state.viewMode === 'grid') {
+      filesToRender.forEach((file) => {
+        const card = document.createElement('article');
+        card.className = 'file-card';
+
+        const previewBtn = document.createElement('button');
+        previewBtn.type = 'button';
+        previewBtn.className = 'file-card-preview';
+        previewBtn.setAttribute('aria-label', 'Pratinjau ' + file.name);
+        previewBtn.setAttribute('data-thumb-file-id', file.id);
+        previewBtn.addEventListener('click', () => openPreviewModal(file));
+
+        if (thumbnailCache.has(file.id)) {
+          applyThumbnailToPreview(previewBtn, file, thumbnailCache.get(file.id));
+        } else {
+          previewBtn.classList.add('is-loading-thumb');
+          previewBtn.appendChild(createFilePlaceholder(file));
+        }
+
+        const body = document.createElement('div');
+        body.className = 'file-card-body';
+
+        const meta = document.createElement('div');
+        meta.className = 'file-card-meta';
+
+        const nameBtn = document.createElement('button');
+        nameBtn.type = 'button';
+        nameBtn.className = 'file-card-name';
+        nameBtn.textContent = file.name;
+        nameBtn.title = file.name;
+        nameBtn.addEventListener('click', () => openPreviewModal(file));
+
+        const sub = document.createElement('div');
+        sub.className = 'file-card-sub';
+        sub.textContent = formatBytes(file.size) + ' • ' + formatDate(file.updatedAt);
+
+        meta.append(nameBtn, sub);
+
+        if (file.tags && file.tags.length > 0) {
+          const tagsWrap = document.createElement('div');
+          tagsWrap.className = 'file-tags';
+          file.tags.slice(0, 2).forEach((t) => {
+            const pill = document.createElement('span');
+            pill.className = 'file-tag-pill';
+            pill.textContent = '#' + t;
+            tagsWrap.appendChild(pill);
+          });
+          meta.appendChild(tagsWrap);
+        }
+
+        const menuBtn = document.createElement('button');
+        menuBtn.type = 'button';
+        menuBtn.className = 'icon-btn file-card-menu';
+        menuBtn.setAttribute('aria-label', 'Opsi berkas ' + file.name);
+        menuBtn.innerHTML = createMenuDotsSvg();
+        menuBtn.addEventListener('click', () => openFileActions(file));
+
+        body.append(meta, menuBtn);
+        card.append(previewBtn, body);
+        filesList.appendChild(card);
+      });
+
+      loadThumbnailsForFiles(filesToRender, token);
+      return;
+    }
 
     filesToRender.forEach((file) => {
       const row = document.createElement('div');
@@ -370,16 +591,7 @@
       menuBtn.className = 'icon-btn';
       menuBtn.setAttribute('aria-label', 'Opsi berkas ' + file.name);
       menuBtn.innerHTML = createMenuDotsSvg();
-      menuBtn.addEventListener('click', () => {
-        openItemActions(file.name, [
-          { label: 'Buka / Pratinjau', onClick: () => openPreviewModal(file) },
-          { label: 'Atur Tag', onClick: () => openFileTagsModal(file) },
-          { label: 'Unduh Berkas', onClick: () => triggerDirectDownload(file) },
-          { label: 'Ubah Nama', onClick: () => openRenameFileModal(file) },
-          { label: 'Pindah Folder', onClick: () => openMoveModal('file', file) },
-          { label: 'Hapus Berkas', danger: true, onClick: () => confirmDeleteFile(file) }
-        ]);
-      });
+      menuBtn.addEventListener('click', () => openFileActions(file));
 
       row.append(main, menuBtn);
       filesList.appendChild(row);
@@ -981,6 +1193,9 @@
   }
 
   function bindEvents() {
+    syncViewToggleUi();
+    document.getElementById('btn-files-view-list').addEventListener('click', () => setViewMode('list'));
+    document.getElementById('btn-files-view-grid').addEventListener('click', () => setViewMode('grid'));
     document.getElementById('btn-files-retry').addEventListener('click', reloadCurrent);
     document.getElementById('btn-back-parent').addEventListener('click', () => {
       state.activeTag = '';

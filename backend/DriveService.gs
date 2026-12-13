@@ -665,3 +665,53 @@ function downloadFile(fileId) {
     base64: Utilities.base64Encode(blob.getBytes())
   };
 }
+
+/**
+ * Mengambil thumbnail data URL untuk sekumpulan berkas (maksimal 8 per panggilan) dengan CacheService.
+ * @param {Array<string>} fileIds
+ * @return {{thumbnails: Object<string, string>}}
+ */
+function getFileThumbnails(fileIds) {
+  var ctx = getDriveContext_();
+  var ids = Array.isArray(fileIds) ? fileIds.slice(0, 8) : [];
+  var cache = CacheService.getScriptCache();
+  var result = {};
+
+  ids.forEach(function (rawId) {
+    var id = String(rawId || '').trim();
+    if (!id) return;
+
+    var cacheKey = 'berkala_thumb_v1_' + id;
+    var cached = cache.get(cacheKey);
+    if (cached !== null) {
+      result[id] = cached === 'NONE' ? '' : cached;
+      return;
+    }
+
+    try {
+      var file = DriveApp.getFileById(id);
+      assertFileInsideRoot_(file, ctx.rootId, ctx.sheetId);
+
+      var thumbBlob = file.getThumbnail();
+      if (!thumbBlob && (file.getMimeType() || '').indexOf('image/') === 0 && file.getSize() <= 1500000) {
+        thumbBlob = file.getBlob();
+      }
+
+      if (thumbBlob) {
+        var mime = thumbBlob.getContentType() || 'image/png';
+        var dataUrl = 'data:' + mime + ';base64,' + Utilities.base64Encode(thumbBlob.getBytes());
+        result[id] = dataUrl;
+        if (dataUrl.length <= 95000) {
+          cache.put(cacheKey, dataUrl, 21600);
+        }
+      } else {
+        result[id] = '';
+        cache.put(cacheKey, 'NONE', 600);
+      }
+    } catch (err) {
+      result[id] = '';
+    }
+  });
+
+  return { thumbnails: result };
+}
