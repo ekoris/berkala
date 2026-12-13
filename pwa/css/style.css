@@ -205,12 +205,16 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .field {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .field label,
@@ -224,7 +228,10 @@ textarea {
 .field textarea,
 .field select,
 .inline-add-label input {
+  display: block;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 44px;
   padding: 10px 12px;
   background: var(--input-bg);
@@ -233,6 +240,14 @@ textarea {
   border-radius: var(--radius-sm);
   font-size: 16px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.field input[type="date"],
+.field input[type="time"],
+.field input[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  text-align: left;
 }
 
 .field input::placeholder,
@@ -1668,6 +1683,7 @@ textarea {
 
 .modal-body {
   padding: 18px;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
