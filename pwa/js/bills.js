@@ -139,7 +139,6 @@
     document.getElementById('bills-empty').hidden = mode !== 'empty';
     document.getElementById('bills-list').hidden = mode !== 'content';
     document.getElementById('bills-summary-card').hidden = hideSummary;
-    document.getElementById('bills-filter-bar').hidden = hideSummary;
 
     if (mode === 'error' && message) {
       document.getElementById('bills-error-msg').textContent = message;
@@ -180,30 +179,6 @@
     document.getElementById('bills-unpaid-total').textContent = formatRupiah(s.unpaidTotal);
   }
 
-  function renderFilterBar() {
-    const bar = document.getElementById('bills-filter-bar');
-    bar.innerHTML = '';
-
-    const filters = [
-      { key: 'all', label: 'Semua (' + state.summary.totalCount + ')' },
-      { key: 'unpaid', label: 'Belum Lunas (' + state.summary.unpaidCount + ')' },
-      { key: 'paid', label: 'Sudah Lunas (' + state.summary.paidCount + ')' }
-    ];
-
-    filters.forEach((f) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = state.filter === f.key ? 'label-chip active' : 'label-chip';
-      btn.textContent = f.label;
-      btn.addEventListener('click', () => {
-        state.filter = f.key;
-        renderFilterBar();
-        renderBillsList();
-      });
-      bar.appendChild(btn);
-    });
-  }
-
   function isOverdue(item) {
     if (item.paid || !item.dueDay) return false;
     const currentPeriod = getCurrentPeriod();
@@ -226,22 +201,7 @@
       return;
     }
 
-    const filtered = state.items.filter((item) => {
-      if (state.filter === 'paid') return item.paid;
-      if (state.filter === 'unpaid') return !item.paid;
-      return true;
-    });
-
-    if (filtered.length === 0) {
-      document.getElementById('btn-empty-bill-master').hidden = true;
-      showState(
-        'empty',
-        state.filter === 'unpaid'
-          ? 'Semua tagihan bulan ini sudah lunas!'
-          : 'Belum ada tagihan yang ditandai lunas bulan ini.'
-      );
-      return;
-    }
+    const filtered = state.items;
 
     const CATEGORY_ORDER = [
       'Utilitas',
@@ -443,7 +403,6 @@
         state.masters = cached.masters || [];
         recomputeSummary();
         renderSummary();
-        renderFilterBar();
         renderBillsList();
         if (!document.getElementById('bills-manage-panel').hidden) {
           renderManageMastersList();
@@ -524,7 +483,6 @@
       recomputeSummary();
       saveCache();
       renderSummary();
-      renderFilterBar();
       renderBillsList();
       if (!document.getElementById('bills-manage-panel').hidden) {
         renderManageMastersList();
@@ -547,7 +505,6 @@
       item.paidBy = prevState.paidBy;
       recomputeSummary();
       renderSummary();
-      renderFilterBar();
       renderBillsList();
       window.BerKalaApp.showToast(err.message || 'Gagal memperbarui status tagihan.', true);
     }
@@ -612,7 +569,6 @@
         recomputeSummary();
         saveCache();
         renderSummary();
-        renderFilterBar();
         renderBillsList();
         window.BerKalaSync.enqueue('toggleBillPayment', {
           billId: target.id,
