@@ -637,8 +637,11 @@
     document.getElementById('agenda-duration-days').value = String(
       item ? item.durationDays || 1 : 1
     );
-    document.getElementById('agenda-budget').value =
-      item && Number(item.budget) > 0 ? String(item.budget) : '';
+    window.BerKalaApp.setMoneyInputValue(
+      'agenda-budget',
+      item && Number(item.budget) > 0 ? item.budget : 0,
+      false
+    );
     document.getElementById('agenda-status').value = item ? item.status || 'planned' : 'planned';
     document.getElementById('agenda-details').value = item ? item.agenda || '' : '';
     document.getElementById('agenda-sync-calendar').checked = item
@@ -657,8 +660,7 @@
     const durationDays = Math.round(
       Number(document.getElementById('agenda-duration-days').value || 1)
     );
-    const budgetRaw = document.getElementById('agenda-budget').value.trim();
-    const budget = budgetRaw === '' ? 0 : Math.max(0, Math.round(Number(budgetRaw)));
+    const budget = window.BerKalaApp.parseMoneyInput('agenda-budget');
     const status = document.getElementById('agenda-status').value;
     const agenda = document.getElementById('agenda-details').value.trim();
     const syncToCalendar = document.getElementById('agenda-sync-calendar').checked;

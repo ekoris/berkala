@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.10.0">
+  <link rel="stylesheet" href="./css/style.css?v=1.10.1">
 </head>
 <body>
   <!-- Splash Loading Awal (sebelum sesi terverifikasi) -->
@@ -172,6 +172,13 @@
           <button id="btn-topbar-logout" type="button" class="btn btn-ghost btn-sm topbar-logout">Keluar</button>
         </div>
       </header>
+
+      <div id="ptr-indicator" class="ptr-indicator" aria-hidden="true">
+        <div class="ptr-pill">
+          <span class="ptr-spinner" aria-hidden="true"></span>
+          <span id="ptr-label" class="ptr-label">Tarik untuk memuat ulang</span>
+        </div>
+      </div>
 
       <main class="main-content">
         <!-- TAB 1: BERKAS (GOOGLE DRIVE) -->
@@ -552,7 +559,10 @@
               <form id="form-finance-config" class="stack-form" hidden>
                 <div class="field">
                   <label for="finance-default-income">Nominal Default Pemasukan Bulanan (Rp)</label>
-                  <input id="finance-default-income" type="number" min="0" step="1000" placeholder="Contoh: 10000000">
+                  <div class="money-input-wrap">
+                    <span class="money-prefix">Rp</span>
+                    <input id="finance-default-income" type="text" inputmode="numeric" autocomplete="off" data-money-input placeholder="Contoh: 10.000.000">
+                  </div>
                 </div>
                 <button id="btn-save-finance" type="submit" class="btn btn-primary">Simpan Pemasukan</button>
               </form>
@@ -994,7 +1004,10 @@
         </div>
         <div class="field">
           <label for="bill-master-amount">Estimasi Nominal (Rp)</label>
-          <input id="bill-master-amount" type="number" min="0" step="1" placeholder="Contoh: 350000">
+          <div class="money-input-wrap">
+            <span class="money-prefix">Rp</span>
+            <input id="bill-master-amount" type="text" inputmode="numeric" autocomplete="off" data-money-input placeholder="Contoh: 350.000">
+          </div>
         </div>
         <div class="field">
           <label for="bill-master-notes">No. Pelanggan / Catatan (opsional)</label>
@@ -1040,7 +1053,10 @@
         </label>
         <div class="field">
           <label for="bill-pay-amount">Nominal Aktual Dibayar (Rp)</label>
-          <input id="bill-pay-amount" type="number" min="0" step="1" required>
+          <div class="money-input-wrap">
+            <span class="money-prefix">Rp</span>
+            <input id="bill-pay-amount" type="text" inputmode="numeric" autocomplete="off" data-money-input placeholder="Contoh: 350.000" required>
+          </div>
         </div>
         <div class="field">
           <label for="bill-pay-note">Catatan Pembayaran (opsional)</label>
@@ -1082,7 +1098,10 @@
         <div class="field-row-2">
           <div class="field">
             <label for="agenda-budget">Anggaran Budget (Rp)</label>
-            <input id="agenda-budget" type="number" min="0" step="1" placeholder="Contoh: 2500000">
+            <div class="money-input-wrap">
+              <span class="money-prefix">Rp</span>
+              <input id="agenda-budget" type="text" inputmode="numeric" autocomplete="off" data-money-input placeholder="Contoh: 2.500.000">
+            </div>
           </div>
           <div class="field">
             <label for="agenda-status">Status</label>
@@ -1219,14 +1238,14 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.10.0"></script>
-  <script src="./js/api.js?v=1.10.0"></script>
-  <script src="./js/auth.js?v=1.10.0"></script>
-  <script src="./js/files.js?v=1.10.0"></script>
-  <script src="./js/notes.js?v=1.10.0"></script>
-  <script src="./js/bills.js?v=1.10.0"></script>
-  <script src="./js/agenda.js?v=1.10.0"></script>
-  <script src="./js/family.js?v=1.10.0"></script>
-  <script src="./js/app.js?v=1.10.0"></script>
+  <script src="./config.js?v=1.10.1"></script>
+  <script src="./js/api.js?v=1.10.1"></script>
+  <script src="./js/auth.js?v=1.10.1"></script>
+  <script src="./js/files.js?v=1.10.1"></script>
+  <script src="./js/notes.js?v=1.10.1"></script>
+  <script src="./js/bills.js?v=1.10.1"></script>
+  <script src="./js/agenda.js?v=1.10.1"></script>
+  <script src="./js/family.js?v=1.10.1"></script>
+  <script src="./js/app.js?v=1.10.1"></script>
 </body>
 </html>

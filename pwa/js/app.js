@@ -9,6 +9,7 @@
   let lastFocusedEl = null;
   let pendingConfirmAction = null;
   let deferredInstallPrompt = null;
+  let currentTab = 'files';
   let filesLoadedOnce = false;
   let notesLoadedOnce = false;
   let billsLoadedOnce = false;
@@ -162,6 +163,7 @@
   function switchTab(tabName, options) {
     const opts = options || {};
     const targetTab = TAB_ROUTES[tabName] ? tabName : 'files';
+    currentTab = targetTab;
 
     document.querySelectorAll('.tab-view').forEach((sec) => {
       sec.hidden = sec.id !== 'view-' + targetTab;
@@ -448,8 +450,7 @@
     // Keuangan: Pemasukan Bulanan
     document.getElementById('form-finance-config').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const rawVal = document.getElementById('finance-default-income').value.trim();
-      const defaultIncome = rawVal === '' ? 0 : Math.max(0, Math.round(Number(rawVal)));
+      const defaultIncome = parseMoneyInput('finance-default-income');
       if (isNaN(defaultIncome) || defaultIncome < 0) {
         showToast('Nominal pemasukan tidak valid.', true);
         return;
@@ -631,10 +632,214 @@
     );
   }
 
+  /* ---- Indonesian Money Formatter Helpers ---- */
+  function formatMoneyDigits(raw) {
+    const digits = String(raw === undefined || raw === null ? '' : raw)
+      .replace(/\D/g, '')
+      .replace(/^0+(?=\d)/, '');
+    if (!digits) return '';
+    return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
+  function parseMoneyInput(valOrId) {
+    let raw = valOrId;
+    if (typeof valOrId === 'string') {
+      const el = document.getElementById(valOrId);
+      if (el) raw = el.value;
+    } else if (valOrId && valOrId.value !== undefined) {
+      raw = valOrId.value;
+    }
+    const digits = String(raw || '').replace(/\D/g, '');
+    return digits ? Math.round(Number(digits)) : 0;
+  }
+
+  function setMoneyInputValue(elOrId, numValue, showZero) {
+    const el = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
+    if (!el) return;
+    const num = Math.max(0, Math.round(Number(numValue) || 0));
+    el.value = num > 0 ? formatMoneyDigits(num) : showZero ? '0' : '';
+  }
+
+  function bindMoneyInputs() {
+    document.querySelectorAll('[data-money-input]').forEach((input) => {
+      input.addEventListener('input', () => {
+        const raw = input.value;
+        const caret = input.selectionStart !== null ? input.selectionStart : raw.length;
+        const digitsBefore = raw.slice(0, caret).replace(/\D/g, '').length;
+        const formatted = formatMoneyDigits(raw);
+        input.value = formatted;
+
+        if (typeof input.setSelectionRange === 'function') {
+          let newPos = 0;
+          let seenDigits = 0;
+          while (newPos < formatted.length && seenDigits < digitsBefore) {
+            if (/\d/.test(formatted[newPos])) {
+              seenDigits++;
+            }
+            newPos++;
+          }
+          input.setSelectionRange(newPos, newPos);
+        }
+      });
+
+      input.addEventListener('blur', () => {
+        input.value = formatMoneyDigits(input.value);
+      });
+    });
+  }
+
+  /* ---- Pull to Refresh (All Tabs) ---- */
+  async function refreshActiveTab() {
+    switch (currentTab) {
+      case 'files':
+        return window.BerKalaFiles.refresh();
+      case 'notes':
+        return window.BerKalaNotes.loadInitial();
+      case 'bills':
+        return window.BerKalaBills.loadInitial();
+      case 'agenda':
+        return window.BerKalaAgenda.loadInitial({ skipCache: true });
+      case 'family':
+        return window.BerKalaFamily.loadInitial();
+      case 'settings':
+        return Promise.all([
+          loadFinanceSettings(),
+          loadReminderSettings(),
+          window.BerKalaAgenda.refreshSettingsSummary()
+        ]);
+      default:
+        return Promise.resolve();
+    }
+  }
+
+  function initPullToRefresh() {
+    const mainWrap = document.querySelector('.main-wrap');
+    const indicator = document.getElementById('ptr-indicator');
+    const labelEl = document.getElementById('ptr-label');
+    const spinnerEl = indicator ? indicator.querySelector('.ptr-spinner') : null;
+    if (!mainWrap || !indicator || !labelEl) return;
+
+    const THRESHOLD = 48;
+    const MAX_PULL = 72;
+    let tracking = false;
+    let pulling = false;
+    let startX = 0;
+    let startY = 0;
+    let pullDist = 0;
+    let refreshing = false;
+
+    function resetIndicator() {
+      indicator.classList.remove('is-dragging', 'is-ready', 'is-refreshing');
+      indicator.style.height = '';
+      indicator.style.opacity = '';
+      if (spinnerEl) {
+        spinnerEl.style.transform = '';
+      }
+      labelEl.textContent = 'Tarik untuk memuat ulang';
+      pullDist = 0;
+      pulling = false;
+      tracking = false;
+    }
+
+    mainWrap.addEventListener(
+      'touchstart',
+      (e) => {
+        if (refreshing || activeModalId) return;
+        const appShell = document.getElementById('app-shell');
+        if (!appShell || appShell.hidden) return;
+        if (e.touches.length !== 1) return;
+        const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+        if (scrollTop > 2) return;
+
+        tracking = true;
+        pulling = false;
+        pullDist = 0;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+      },
+      { passive: true }
+    );
+
+    mainWrap.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!tracking || refreshing || activeModalId || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - startX;
+        const dy = e.touches[0].clientY - startY;
+
+        if (!pulling) {
+          if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) {
+            tracking = false;
+            return;
+          }
+          if (dy <= 10) return;
+          const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+          if (scrollTop > 2) {
+            tracking = false;
+            return;
+          }
+          pulling = true;
+          indicator.classList.add('is-dragging');
+        }
+
+        if (dy <= 0) {
+          resetIndicator();
+          return;
+        }
+
+        e.preventDefault();
+        pullDist = Math.min(MAX_PULL, (dy - 10) * 0.45);
+        const ready = pullDist >= THRESHOLD;
+
+        indicator.style.height = Math.round(pullDist) + 'px';
+        indicator.style.opacity = String(Math.min(1, pullDist / THRESHOLD));
+        indicator.classList.toggle('is-ready', ready);
+        labelEl.textContent = ready ? 'Lepas untuk memuat ulang' : 'Tarik untuk memuat ulang';
+        if (spinnerEl) {
+          spinnerEl.style.transform = 'rotate(' + Math.round(pullDist * 4) + 'deg)';
+        }
+      },
+      { passive: false }
+    );
+
+    async function handleTouchEnd() {
+      if (!tracking) return;
+      const shouldRefresh = pulling && pullDist >= THRESHOLD && !refreshing;
+      tracking = false;
+      indicator.classList.remove('is-dragging');
+
+      if (!shouldRefresh) {
+        resetIndicator();
+        return;
+      }
+
+      refreshing = true;
+      indicator.style.height = '';
+      indicator.style.opacity = '';
+      indicator.classList.remove('is-ready');
+      indicator.classList.add('is-refreshing');
+      labelEl.textContent = 'Memuat ulang...';
+
+      try {
+        await refreshActiveTab();
+      } catch (err) {
+        // Error sudah ditangani masing-masing tab
+      } finally {
+        refreshing = false;
+        resetIndicator();
+      }
+    }
+
+    mainWrap.addEventListener('touchend', handleTouchEnd, { passive: true });
+    mainWrap.addEventListener('touchcancel', resetIndicator, { passive: true });
+  }
+
   async function bootstrap() {
     applyTheme(localStorage.getItem(THEME_KEY) || 'light');
     registerServiceWorker();
     bindGlobalEvents();
+    bindMoneyInputs();
+    initPullToRefresh();
     window.BerKalaFiles.bindEvents();
     window.BerKalaNotes.bindEvents();
     window.BerKalaBills.bindEvents();
@@ -657,7 +862,10 @@
     openConfirm: openConfirm,
     showToast: showToast,
     setButtonLoading: setButtonLoading,
-    setModalBusy: setModalBusy
+    setModalBusy: setModalBusy,
+    formatMoneyDigits: formatMoneyDigits,
+    parseMoneyInput: parseMoneyInput,
+    setMoneyInputValue: setMoneyInputValue
   };
 
   function syncReminderTargetUi() {
@@ -733,8 +941,7 @@
     formEl.hidden = true;
     try {
       const res = await window.BerKalaApi.callApi('getFinanceConfig', {});
-      const val = Number(res.defaultIncome) || 0;
-      document.getElementById('finance-default-income').value = val > 0 ? String(val) : '';
+      setMoneyInputValue('finance-default-income', res.defaultIncome, false);
     } catch (err) {
       // Abaikan jika belum tersedia
     } finally {

@@ -1258,6 +1258,12 @@
       state.activeTag = '';
       return loadFolder('');
     },
+    refresh: () => {
+      if (state.searchQuery || state.activeTag) {
+        return runSearch(state.searchQuery, state.activeTag);
+      }
+      return loadFolder(state.currentFolderId || '');
+    },
     revokePreviewUrl: revokePreviewUrl
   };
 })(window);

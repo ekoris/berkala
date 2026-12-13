@@ -490,8 +490,11 @@
       (item.estimatedAmount > 0 ? ' • Estimasi: ' + formatRupiah(item.estimatedAmount) : '');
 
     document.getElementById('bill-pay-paid').checked = Boolean(item.paid);
-    document.getElementById('bill-pay-amount').value =
-      item.paid ? item.actualAmount : item.estimatedAmount || 0;
+    window.BerKalaApp.setMoneyInputValue(
+      'bill-pay-amount',
+      item.paid ? item.actualAmount : item.estimatedAmount || 0,
+      true
+    );
     document.getElementById('bill-pay-note').value = item.paymentNote || '';
 
     window.BerKalaApp.openModal('modal-bill-payment');
@@ -503,7 +506,7 @@
     if (!state.editingPaymentItem) return;
 
     const paid = document.getElementById('bill-pay-paid').checked;
-    const actualAmount = Number(document.getElementById('bill-pay-amount').value || 0);
+    const actualAmount = window.BerKalaApp.parseMoneyInput('bill-pay-amount');
     const note = document.getElementById('bill-pay-note').value.trim();
 
     if (isNaN(actualAmount) || actualAmount < 0) {
@@ -544,8 +547,11 @@
     document.getElementById('bill-master-category').value = master
       ? master.category || 'Utilitas'
       : 'Utilitas';
-    document.getElementById('bill-master-amount').value =
-      master && master.estimatedAmount > 0 ? master.estimatedAmount : '';
+    window.BerKalaApp.setMoneyInputValue(
+      'bill-master-amount',
+      master && master.estimatedAmount > 0 ? master.estimatedAmount : 0,
+      false
+    );
     document.getElementById('bill-master-due-day').value =
       master && master.dueDay ? master.dueDay : '';
     document.getElementById('bill-master-notes').value = master ? master.notes || '' : '';
@@ -564,7 +570,7 @@
     e.preventDefault();
     const name = document.getElementById('bill-master-name').value.trim();
     const category = document.getElementById('bill-master-category').value;
-    const amountRaw = document.getElementById('bill-master-amount').value.trim();
+    const estimatedAmount = window.BerKalaApp.parseMoneyInput('bill-master-amount');
     const dueDayRaw = document.getElementById('bill-master-due-day').value.trim();
     const notes = document.getElementById('bill-master-notes').value.trim();
     const isActive = document.getElementById('bill-master-active').checked;
@@ -574,7 +580,6 @@
       return;
     }
 
-    const estimatedAmount = amountRaw === '' ? 0 : Math.round(Number(amountRaw));
     if (isNaN(estimatedAmount) || estimatedAmount < 0) {
       window.BerKalaApp.showToast('Estimasi nominal tidak valid.', true);
       return;
