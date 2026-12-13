@@ -2326,9 +2326,12 @@ textarea {
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  padding: 1px 7px;
+  padding: 2px 7px;
   border-radius: 6px;
   cursor: pointer;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 
 .bill-copy-chip:hover {
@@ -2342,6 +2345,8 @@ textarea {
 
 .bill-payment-note {
   font-style: italic;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .bill-right {
@@ -2993,6 +2998,44 @@ textarea {
 .bill-info,
 .note-card {
   min-width: 0;
+}
+
+@media (max-width: 767px) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .auth-gate {
+    height: 100dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .app-shell {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .main-wrap {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    padding-bottom: 20px;
+  }
+
+  .bottom-nav {
+    position: static;
+    flex-shrink: 0;
+    width: 100%;
+    transform: none;
+    -webkit-transform: none;
+  }
 }
 
 @media (max-width: 639px) {

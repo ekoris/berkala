@@ -847,7 +847,11 @@
         const appShell = document.getElementById('app-shell');
         if (!appShell || appShell.hidden) return;
         if (e.touches.length !== 1) return;
-        const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+        const scrollTop = Math.max(
+          window.scrollY || 0,
+          document.documentElement.scrollTop || 0,
+          mainWrap.scrollTop || 0
+        );
         if (scrollTop > 2) return;
 
         tracking = true;
@@ -872,7 +876,11 @@
             return;
           }
           if (dy <= 10) return;
-          const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+          const scrollTop = Math.max(
+            window.scrollY || 0,
+            document.documentElement.scrollTop || 0,
+            mainWrap.scrollTop || 0
+          );
           if (scrollTop > 2) {
             tracking = false;
             return;
