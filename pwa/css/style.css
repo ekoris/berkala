@@ -840,6 +840,10 @@ select {
 }
 
 .mini-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-height: 36px;
   padding: 0 10px;
   border-radius: 6px;
@@ -850,8 +854,13 @@ select {
   cursor: pointer;
 }
 
-.mini-action:hover {
+.mini-action:hover:not(:disabled) {
   background: var(--surface-alt);
+}
+
+.mini-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .mini-action.danger {
@@ -1083,9 +1092,14 @@ select {
   cursor: pointer;
 }
 
-.note-icon-btn:hover {
+.note-icon-btn:hover:not(:disabled) {
   background: var(--surface-alt);
   color: var(--ink);
+}
+
+.note-icon-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .note-icon-btn.active-pin {
@@ -2153,6 +2167,16 @@ select {
   border-top-color: var(--primary);
   border-radius: 50%;
   animation: spin 0.75s linear infinite;
+  flex-shrink: 0;
+}
+
+.btn-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
   flex-shrink: 0;
 }
 

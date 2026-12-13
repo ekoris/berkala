@@ -223,7 +223,7 @@
         note.pinned ? 'Lepas Sematan' : 'Sematkan Catatan',
         '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
         note.pinned ? 'active-pin' : '',
-        () => togglePin(note)
+        () => togglePin(note, pinBtn)
       );
 
       const editBtn = createNoteIconBtn(
@@ -249,11 +249,13 @@
     showState('content');
   }
 
-  async function loadNotes() {
+  async function loadNotes(options) {
+    const opts = options || {};
+    const skipCache = Boolean(opts.skipCache);
     const isUnfiltered = !state.query && !state.activeLabel;
     let hasCache = false;
 
-    if (isUnfiltered) {
+    if (isUnfiltered && !skipCache) {
       try {
         const cached = JSON.parse(localStorage.getItem(NOTES_CACHE_KEY) || 'null');
         if (cached && Array.isArray(cached.notes)) {
@@ -268,7 +270,7 @@
       }
     }
 
-    if (!hasCache) {
+    if (!hasCache && !skipCache) {
       showState('loading');
     }
 
@@ -289,21 +291,29 @@
       renderLabelFilterBar();
       renderNotesGrid();
     } catch (err) {
-      if (!hasCache) {
+      if (!hasCache && !skipCache) {
         showState('error', err.message || 'Gagal memuat catatan dari Google Sheets.');
+      } else {
+        window.BerKalaApp.showToast(err.message || 'Gagal menyegarkan catatan.', true);
       }
     }
   }
 
-  async function togglePin(note) {
+  async function togglePin(note, btn) {
+    if (btn && btn.disabled) return;
+    window.BerKalaApp.setButtonLoading(btn, true);
     try {
       await window.BerKalaApi.callApi('updateNote', {
         id: note.id,
         pinned: !note.pinned
       });
-      await loadNotes();
+      await loadNotes({ skipCache: true });
     } catch (err) {
       window.BerKalaApp.showToast(err.message || 'Gagal mengubah sematan.', true);
+    } finally {
+      if (!btn || btn.isConnected) {
+        window.BerKalaApp.setButtonLoading(btn, false);
+      }
     }
   }
 
@@ -389,7 +399,8 @@
     }
 
     const btn = document.getElementById('btn-submit-note');
-    btn.disabled = true;
+    window.BerKalaApp.setModalBusy(true);
+    window.BerKalaApp.setButtonLoading(btn, true, 'Menyimpan...');
 
     try {
       const payload = {
@@ -406,12 +417,13 @@
         await window.BerKalaApi.callApi('createNote', payload);
         window.BerKalaApp.showToast('Catatan baru berhasil disimpan.');
       }
-      window.BerKalaApp.closeModal();
-      await loadNotes();
+      await loadNotes({ skipCache: true });
+      window.BerKalaApp.closeModal(true);
     } catch (err) {
       window.BerKalaApp.showToast(err.message || 'Gagal menyimpan catatan.', true);
     } finally {
-      btn.disabled = false;
+      window.BerKalaApp.setModalBusy(false);
+      window.BerKalaApp.setButtonLoading(btn, false);
     }
   }
 
@@ -421,7 +433,7 @@
       async () => {
         await window.BerKalaApi.callApi('deleteNote', { id: note.id });
         window.BerKalaApp.showToast('Catatan berhasil dihapus.');
-        await loadNotes();
+        await loadNotes({ skipCache: true });
       }
     );
   }
@@ -478,18 +490,23 @@
       delBtn.className = 'mini-action danger';
       delBtn.textContent = 'Hapus';
       delBtn.addEventListener('click', async () => {
-        delBtn.disabled = true;
+        window.BerKalaApp.setModalBusy(true);
+        window.BerKalaApp.setButtonLoading(delBtn, true, 'Menghapus...');
         try {
           await window.BerKalaApi.callApi('deleteLabel', { id: lbl.id });
           if (state.activeLabel.toLowerCase() === lbl.name.toLowerCase()) {
             state.activeLabel = '';
           }
           window.BerKalaApp.showToast('Label "' + lbl.name + '" dihapus.');
-          await loadNotes();
+          await loadNotes({ skipCache: true });
           renderManageLabelsList();
         } catch (err) {
           window.BerKalaApp.showToast(err.message || 'Gagal menghapus label.', true);
-          delBtn.disabled = false;
+        } finally {
+          window.BerKalaApp.setModalBusy(false);
+          if (delBtn.isConnected) {
+            window.BerKalaApp.setButtonLoading(delBtn, false);
+          }
         }
       });
 
@@ -511,7 +528,8 @@
     if (!name) return;
 
     const btn = document.getElementById('btn-submit-label');
-    btn.disabled = true;
+    window.BerKalaApp.setModalBusy(true);
+    window.BerKalaApp.setButtonLoading(btn, true, 'Menyimpan...');
     try {
       await window.BerKalaApi.callApi('createLabel', {
         name: name,
@@ -519,12 +537,13 @@
       });
       document.getElementById('new-label-name').value = '';
       window.BerKalaApp.showToast('Label "' + name + '" dibuat.');
-      await loadNotes();
+      await loadNotes({ skipCache: true });
       renderManageLabelsList();
     } catch (err) {
       window.BerKalaApp.showToast(err.message || 'Gagal membuat label.', true);
     } finally {
-      btn.disabled = false;
+      window.BerKalaApp.setModalBusy(false);
+      window.BerKalaApp.setButtonLoading(btn, false);
     }
   }
 

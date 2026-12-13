@@ -5,6 +5,7 @@
   const THEME_KEY = 'berkala_theme_v1';
 
   let activeModalId = '';
+  let modalBusy = false;
   let lastFocusedEl = null;
   let pendingConfirmAction = null;
   let deferredInstallPrompt = null;
@@ -63,9 +64,51 @@
     }, 3600);
   }
 
+  /* ---- Button & Modal Loading Helpers ---- */
+  function setButtonLoading(btn, isLoading, loadingText) {
+    if (!btn) return;
+    if (isLoading) {
+      if (btn.dataset.origHtml === undefined) {
+        btn.dataset.origHtml = btn.innerHTML;
+      }
+      btn.disabled = true;
+      btn.setAttribute('aria-busy', 'true');
+      btn.innerHTML = '';
+
+      const spinner = document.createElement('span');
+      spinner.className = 'btn-spinner';
+      spinner.setAttribute('aria-hidden', 'true');
+      btn.appendChild(spinner);
+
+      if (loadingText) {
+        const label = document.createElement('span');
+        label.textContent = loadingText;
+        btn.appendChild(label);
+      }
+    } else {
+      btn.disabled = false;
+      btn.removeAttribute('aria-busy');
+      if (btn.dataset.origHtml !== undefined) {
+        btn.innerHTML = btn.dataset.origHtml;
+        delete btn.dataset.origHtml;
+      }
+    }
+  }
+
+  function setModalBusy(isBusy) {
+    modalBusy = Boolean(isBusy);
+    if (!activeModalId) return;
+    const modal = document.getElementById(activeModalId);
+    if (!modal) return;
+    modal.querySelectorAll('[data-close-modal]').forEach((btn) => {
+      btn.disabled = modalBusy;
+    });
+  }
+
   /* ---- Modal Manager ---- */
   function openModal(modalId) {
     lastFocusedEl = document.activeElement;
+    modalBusy = false;
     const backdrop = document.getElementById('modal-backdrop');
     backdrop.querySelectorAll('.modal').forEach((m) => {
       m.hidden = m.id !== modalId;
@@ -74,7 +117,9 @@
     activeModalId = modalId;
   }
 
-  function closeModal() {
+  function closeModal(force) {
+    if (modalBusy && !force) return;
+    setModalBusy(false);
     const backdrop = document.getElementById('modal-backdrop');
     backdrop.hidden = true;
     backdrop.querySelectorAll('.modal').forEach((m) => {
@@ -526,14 +571,16 @@
     document.getElementById('btn-confirm-ok').addEventListener('click', async () => {
       if (typeof pendingConfirmAction !== 'function') return;
       const btn = document.getElementById('btn-confirm-ok');
-      btn.disabled = true;
+      setModalBusy(true);
+      setButtonLoading(btn, true, 'Menghapus...');
       try {
         await pendingConfirmAction();
-        closeModal();
+        closeModal(true);
       } catch (err) {
         showToast(err.message || 'Gagal menjalankan aksi.', true);
       } finally {
-        btn.disabled = false;
+        setModalBusy(false);
+        setButtonLoading(btn, false);
         pendingConfirmAction = null;
       }
     });
@@ -573,11 +620,13 @@
     }
   }
 
-    window.BerKalaApp = {
+  window.BerKalaApp = {
     openModal: openModal,
     closeModal: closeModal,
     openConfirm: openConfirm,
-    showToast: showToast
+    showToast: showToast,
+    setButtonLoading: setButtonLoading,
+    setModalBusy: setModalBusy
   };
 
   function syncReminderTargetUi() {
