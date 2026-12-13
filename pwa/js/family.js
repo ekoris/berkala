@@ -135,6 +135,9 @@
       } catch (err) {
         // Abaikan quota penuh
       }
+      if (window.BerKalaSync) {
+        window.BerKalaSync.markSynced();
+      }
       state.members = data.members || [];
       renderMembers();
     } catch (err) {

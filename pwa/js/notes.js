@@ -280,11 +280,10 @@
         label: state.activeLabel
       });
       if (isUnfiltered) {
-        try {
-          localStorage.setItem(NOTES_CACHE_KEY, JSON.stringify(data));
-        } catch (err) {
-          // Abaikan quota penuh
-        }
+        saveNotesCache();
+      }
+      if (window.BerKalaSync) {
+        window.BerKalaSync.markSynced();
       }
       state.notes = data.notes || [];
       state.labels = data.labels || [];
@@ -293,23 +292,44 @@
     } catch (err) {
       if (!hasCache && !skipCache) {
         showState('error', err.message || 'Gagal memuat catatan dari Google Sheets.');
-      } else {
+      } else if (!err || !err.isNetworkError) {
         window.BerKalaApp.showToast(err.message || 'Gagal menyegarkan catatan.', true);
       }
+    }
+  }
+
+  function saveNotesCache() {
+    try {
+      localStorage.setItem(
+        NOTES_CACHE_KEY,
+        JSON.stringify({ notes: state.notes, labels: state.labels })
+      );
+    } catch (err) {
+      // Abaikan quota penuh
     }
   }
 
   async function togglePin(note, btn) {
     if (btn && btn.disabled) return;
     window.BerKalaApp.setButtonLoading(btn, true);
+    const nextPinned = !note.pinned;
     try {
       await window.BerKalaApi.callApi('updateNote', {
         id: note.id,
-        pinned: !note.pinned
+        pinned: nextPinned
       });
       await loadNotes({ skipCache: true });
     } catch (err) {
-      window.BerKalaApp.showToast(err.message || 'Gagal mengubah sematan.', true);
+      if (err && err.isNetworkError && window.BerKalaSync) {
+        note.pinned = nextPinned;
+        note.updatedAt = new Date().toISOString();
+        window.BerKalaSync.enqueue('updateNote', { id: note.id, pinned: nextPinned });
+        saveNotesCache();
+        renderNotesGrid();
+        window.BerKalaApp.showToast('Sematan disimpan offline (akan sinkron saat online).');
+      } else {
+        window.BerKalaApp.showToast(err.message || 'Gagal mengubah sematan.', true);
+      }
     } finally {
       if (!btn || btn.isConnected) {
         window.BerKalaApp.setButtonLoading(btn, false);
@@ -402,13 +422,14 @@
     window.BerKalaApp.setModalBusy(true);
     window.BerKalaApp.setButtonLoading(btn, true, 'Menyimpan...');
 
+    const payload = {
+      title: title,
+      content: content,
+      labels: state.selectedNoteLabels,
+      pinned: pinned
+    };
+
     try {
-      const payload = {
-        title: title,
-        content: content,
-        labels: state.selectedNoteLabels,
-        pinned: pinned
-      };
       if (state.editingNote) {
         payload.id = state.editingNote.id;
         await window.BerKalaApi.callApi('updateNote', payload);
@@ -420,7 +441,41 @@
       await loadNotes({ skipCache: true });
       window.BerKalaApp.closeModal(true);
     } catch (err) {
-      window.BerKalaApp.showToast(err.message || 'Gagal menyimpan catatan.', true);
+      if (err && err.isNetworkError && window.BerKalaSync) {
+        const now = new Date().toISOString();
+        if (state.editingNote) {
+          Object.assign(state.editingNote, {
+            title: title,
+            content: content,
+            labels: state.selectedNoteLabels.slice(),
+            pinned: pinned,
+            updatedAt: now
+          });
+          window.BerKalaSync.enqueue('updateNote', payload);
+          window.BerKalaApp.showToast('Perubahan catatan disimpan offline.');
+        } else {
+          const tempId = 'local-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+          const user = window.BerKalaAuth.getCurrentUser() || {};
+          state.notes.unshift({
+            id: tempId,
+            title: title,
+            content: content,
+            labels: state.selectedNoteLabels.slice(),
+            pinned: pinned,
+            createdAt: now,
+            updatedAt: now,
+            createdBy: user.name || 'Anda',
+            updatedBy: user.name || 'Anda'
+          });
+          window.BerKalaSync.enqueue('createNote', payload, tempId);
+          window.BerKalaApp.showToast('Catatan disimpan offline (akan sinkron saat online).');
+        }
+        saveNotesCache();
+        renderNotesGrid();
+        window.BerKalaApp.closeModal(true);
+      } else {
+        window.BerKalaApp.showToast(err.message || 'Gagal menyimpan catatan.', true);
+      }
     } finally {
       window.BerKalaApp.setModalBusy(false);
       window.BerKalaApp.setButtonLoading(btn, false);
@@ -431,9 +486,21 @@
     window.BerKalaApp.openConfirm(
       'Hapus catatan "' + (note.title || 'Tanpa Judul') + '" secara permanen?',
       async () => {
-        await window.BerKalaApi.callApi('deleteNote', { id: note.id });
-        window.BerKalaApp.showToast('Catatan berhasil dihapus.');
-        await loadNotes({ skipCache: true });
+        try {
+          await window.BerKalaApi.callApi('deleteNote', { id: note.id });
+          window.BerKalaApp.showToast('Catatan berhasil dihapus.');
+          await loadNotes({ skipCache: true });
+        } catch (err) {
+          if (err && err.isNetworkError && window.BerKalaSync) {
+            state.notes = state.notes.filter((n) => n.id !== note.id);
+            window.BerKalaSync.enqueue('deleteNote', { id: note.id });
+            saveNotesCache();
+            renderNotesGrid();
+            window.BerKalaApp.showToast('Penghapusan catatan disimpan ke antrean offline.');
+          } else {
+            throw err;
+          }
+        }
       }
     );
   }

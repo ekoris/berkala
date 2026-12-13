@@ -599,10 +599,13 @@
       const data = await window.BerKalaApi.callApi('listAgendas', {});
       applyAgendaPayload(data);
       saveCache();
+      if (window.BerKalaSync) {
+        window.BerKalaSync.markSynced();
+      }
     } catch (err) {
       if (!cached && !hasExisting) {
         showState('error', err.message || 'Gagal memuat daftar agenda.');
-      } else {
+      } else if (!err || !err.isNetworkError) {
         window.BerKalaApp.showToast(err.message || 'Gagal menyegarkan agenda.', true);
       }
     }
@@ -733,7 +736,57 @@
 
       await loadAgendas({ skipCache: true });
     } catch (err) {
-      window.BerKalaApp.showToast(err.message || 'Gagal menyimpan agenda.', true);
+      if (err && err.isNetworkError && window.BerKalaSync) {
+        const now = new Date().toISOString();
+        const endDate = addDaysYmd(startDate, Math.max(0, durationDays - 1));
+        if (state.editingAgenda) {
+          Object.assign(state.editingAgenda, {
+            title: title,
+            destination: destination,
+            startDate: startDate,
+            endDate: endDate,
+            durationDays: durationDays,
+            budget: budget,
+            status: status,
+            agenda: agenda,
+            syncToCalendar: syncToCalendar,
+            updatedAt: now
+          });
+          window.BerKalaSync.enqueue('updateAgenda', payload);
+          window.BerKalaApp.showToast('Perubahan agenda disimpan offline.');
+        } else {
+          const tempId = 'local-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+          const user = window.BerKalaAuth.getCurrentUser() || {};
+          state.agendas.unshift({
+            id: tempId,
+            title: title,
+            destination: destination,
+            startDate: startDate,
+            endDate: endDate,
+            durationDays: durationDays,
+            budget: budget,
+            status: status,
+            agenda: agenda,
+            syncToCalendar: syncToCalendar,
+            isSynced: false,
+            createdAt: now,
+            updatedAt: now,
+            createdBy: user.name || 'Anda',
+            updatedBy: user.name || 'Anda'
+          });
+          window.BerKalaSync.enqueue('createAgenda', payload, tempId);
+          window.BerKalaApp.showToast('Agenda disimpan offline (akan sinkron saat online).');
+        }
+        recomputeSummary();
+        saveCache();
+        renderSummary();
+        renderFilterBar();
+        renderAgendaList();
+        window.BerKalaApp.setModalBusy(false);
+        window.BerKalaApp.closeModal(true);
+      } else {
+        window.BerKalaApp.showToast(err.message || 'Gagal menyimpan agenda.', true);
+      }
     } finally {
       window.BerKalaApp.setModalBusy(false);
       window.BerKalaApp.setButtonLoading(btn, false);
@@ -855,7 +908,25 @@
         openAgendaDetailModal(res.agenda);
       }
     } catch (err) {
-      window.BerKalaApp.showToast(err.message || 'Gagal mengubah status agenda.', true);
+      if (err && err.isNetworkError && window.BerKalaSync) {
+        item.status = nextStatus;
+        item.updatedAt = new Date().toISOString();
+        recomputeSummary();
+        saveCache();
+        renderSummary();
+        renderFilterBar();
+        renderAgendaList();
+        window.BerKalaSync.enqueue('updateAgenda', { id: item.id, status: nextStatus });
+        if (btn && btn.isConnected) {
+          window.BerKalaApp.setButtonLoading(btn, false);
+        }
+        if (isDetailModalOpenFor(item.id)) {
+          openAgendaDetailModal(item);
+        }
+        window.BerKalaApp.showToast('Status agenda disimpan offline.');
+      } else {
+        window.BerKalaApp.showToast(err.message || 'Gagal mengubah status agenda.', true);
+      }
     } finally {
       if (btn && btn.isConnected && btn.getAttribute('aria-busy') === 'true') {
         window.BerKalaApp.setButtonLoading(btn, false);
@@ -869,19 +940,37 @@
     window.BerKalaApp.openConfirm(
       'Hapus agenda "' + item.title + '"' + extra + '?',
       async () => {
-        const res = await window.BerKalaApi.callApi('deleteAgenda', { id: item.id });
-        if (state.detailAgenda && state.detailAgenda.id === item.id) {
-          state.detailAgenda = null;
+        try {
+          const res = await window.BerKalaApi.callApi('deleteAgenda', { id: item.id });
+          if (state.detailAgenda && state.detailAgenda.id === item.id) {
+            state.detailAgenda = null;
+          }
+          if (res.calendarWarning) {
+            window.BerKalaApp.showToast(
+              'Agenda dihapus, namun gagal menghapus event GCal: ' + res.calendarWarning,
+              true
+            );
+          } else {
+            window.BerKalaApp.showToast('Agenda "' + item.title + '" dihapus.');
+          }
+          await loadAgendas({ skipCache: true });
+        } catch (err) {
+          if (err && err.isNetworkError && window.BerKalaSync) {
+            state.agendas = state.agendas.filter((a) => a.id !== item.id);
+            if (state.detailAgenda && state.detailAgenda.id === item.id) {
+              state.detailAgenda = null;
+            }
+            recomputeSummary();
+            saveCache();
+            renderSummary();
+            renderFilterBar();
+            renderAgendaList();
+            window.BerKalaSync.enqueue('deleteAgenda', { id: item.id });
+            window.BerKalaApp.showToast('Penghapusan agenda disimpan ke antrean offline.');
+          } else {
+            throw err;
+          }
         }
-        if (res.calendarWarning) {
-          window.BerKalaApp.showToast(
-            'Agenda dihapus, namun gagal menghapus event GCal: ' + res.calendarWarning,
-            true
-          );
-        } else {
-          window.BerKalaApp.showToast('Agenda "' + item.title + '" dihapus.');
-        }
-        await loadAgendas({ skipCache: true });
       }
     );
   }

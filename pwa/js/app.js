@@ -303,6 +303,12 @@
     document.getElementById('settings-api-url').value = cfg.apiUrl;
 
     updateInstallUi();
+    if (window.BerKalaSync) {
+      renderSyncStatus(window.BerKalaSync.getStatus());
+      if (window.BerKalaSync.getStatus().online && window.BerKalaSync.getStatus().pendingCount > 0) {
+        syncNow(false);
+      }
+    }
     switchTab(getTabFromHash(), { replace: true });
   }
 
@@ -333,6 +339,9 @@
         switchTab(getTabFromHash(), { skipHash: true });
       }
     });
+
+    document.getElementById('btn-sync-now').addEventListener('click', () => syncNow(true));
+    document.getElementById('btn-sync-bar-action').addEventListener('click', () => syncNow(true));
 
     document.getElementById('btn-theme-toggle').addEventListener('click', () => {
       const current = document.documentElement.getAttribute('data-theme');
@@ -688,8 +697,96 @@
     });
   }
 
+  /* ---- Offline & Sync UI ---- */
+  function renderSyncStatus(status) {
+    const bar = document.getElementById('sync-status-bar');
+    const textEl = document.getElementById('sync-status-text');
+    const actionBtn = document.getElementById('btn-sync-bar-action');
+    const topBtn = document.getElementById('btn-sync-now');
+    if (!bar || !textEl || !actionBtn) return;
+
+    bar.classList.remove('is-offline', 'is-pending', 'is-syncing');
+    if (topBtn) {
+      topBtn.classList.remove('is-offline', 'is-pending', 'is-syncing');
+    }
+
+    if (status.syncing) {
+      bar.hidden = false;
+      bar.classList.add('is-syncing');
+      textEl.textContent = 'Menyinkronkan data dengan Google Drive & Sheets...';
+      actionBtn.hidden = true;
+      if (topBtn) topBtn.classList.add('is-syncing');
+      return;
+    }
+
+    if (!status.online) {
+      bar.hidden = false;
+      bar.classList.add('is-offline');
+      textEl.textContent =
+        status.pendingCount > 0
+          ? 'Offline • ' + status.pendingCount + ' perubahan menunggu koneksi'
+          : 'Offline • Menampilkan data tersimpan di perangkat';
+      actionBtn.hidden = true;
+      if (topBtn) topBtn.classList.add('is-offline');
+      return;
+    }
+
+    if (status.pendingCount > 0) {
+      bar.hidden = false;
+      bar.classList.add('is-pending');
+      textEl.textContent = status.pendingCount + ' perubahan offline siap disinkronkan';
+      actionBtn.hidden = false;
+      if (topBtn) topBtn.classList.add('is-pending');
+      return;
+    }
+
+    bar.hidden = true;
+    actionBtn.hidden = true;
+  }
+
+  async function syncNow(isManual) {
+    if (!window.BerKalaSync) {
+      return refreshActiveTab();
+    }
+    const status = window.BerKalaSync.getStatus();
+    if (!status.online) {
+      if (isManual) {
+        showToast('Anda sedang offline. Data tetap tersimpan secara lokal.', true);
+      }
+      return;
+    }
+
+    const topBtn = document.getElementById('btn-sync-now');
+    if (topBtn) topBtn.classList.add('is-syncing');
+
+    try {
+      const flushRes = await window.BerKalaSync.flushOutbox();
+      await refreshActiveTab();
+      if (isManual) {
+        if (flushRes.flushed > 0) {
+          showToast(flushRes.flushed + ' perubahan offline berhasil disinkronkan.');
+        } else {
+          showToast('Data berhasil disinkronkan dari Google Drive & Sheets.');
+        }
+      } else if (flushRes.flushed > 0) {
+        showToast(flushRes.flushed + ' perubahan offline otomatis disinkronkan.');
+      }
+    } catch (err) {
+      if (isManual) {
+        showToast(err.message || 'Gagal menyinkronkan data.', true);
+      }
+    } finally {
+      if (topBtn && !window.BerKalaSync.getStatus().syncing) {
+        topBtn.classList.remove('is-syncing');
+      }
+    }
+  }
+
   /* ---- Pull to Refresh (All Tabs) ---- */
   async function refreshActiveTab() {
+    if (window.BerKalaSync && window.BerKalaSync.getStatus().online && window.BerKalaSync.getStatus().pendingCount > 0) {
+      await window.BerKalaSync.flushOutbox();
+    }
     switch (currentTab) {
       case 'files':
         return window.BerKalaFiles.refresh();
@@ -840,6 +937,16 @@
     bindGlobalEvents();
     bindMoneyInputs();
     initPullToRefresh();
+    if (window.BerKalaSync) {
+      window.BerKalaSync.onStatusChange(renderSyncStatus);
+      renderSyncStatus(window.BerKalaSync.getStatus());
+      window.addEventListener('online', () => {
+        const st = window.BerKalaSync.getStatus();
+        if (st.pendingCount > 0) {
+          syncNow(false);
+        }
+      });
+    }
     window.BerKalaFiles.bindEvents();
     window.BerKalaNotes.bindEvents();
     window.BerKalaBills.bindEvents();

@@ -27,6 +27,8 @@
     localStorage.removeItem('berkala_notes_cache_v1');
     localStorage.removeItem('berkala_agenda_cache_v1');
     localStorage.removeItem('berkala_family_cache_v1');
+    localStorage.removeItem('berkala_offline_outbox_v1');
+    localStorage.removeItem('berkala_last_sync_v1');
     Object.keys(localStorage).forEach((k) => {
       if (k.startsWith('berkala_bills_cache_v1_')) {
         localStorage.removeItem(k);
@@ -77,6 +79,12 @@
     const token = getToken();
     const cachedUser = getCurrentUser();
     if (token && cachedUser) {
+      if (navigator.onLine === false) {
+        if (typeof onAuthenticatedCallback === 'function') {
+          onAuthenticatedCallback(cachedUser);
+        }
+        return true;
+      }
       try {
         const data = await window.BerKalaApi.callApi('getProfile', {});
         localStorage.setItem(USER_KEY, JSON.stringify(data.user));
@@ -85,7 +93,15 @@
         }
         return true;
       } catch (err) {
-        clearSession();
+        if (err && (err.code === 'AUTH_EXPIRED' || err.code === 'FORBIDDEN')) {
+          clearSession();
+          return false;
+        }
+        // Saat offline atau server tidak terjangkau, tetap gunakan sesi & cache lokal
+        if (typeof onAuthenticatedCallback === 'function') {
+          onAuthenticatedCallback(cachedUser);
+        }
+        return true;
       }
     }
     return false;

@@ -414,13 +414,16 @@
       state.masters = data.masters || [];
       recomputeSummary();
       saveCache();
+      if (window.BerKalaSync) {
+        window.BerKalaSync.markSynced();
+      }
       renderSummary();
       renderFilterBar();
       renderBillsList();
     } catch (err) {
       if (!hasCache) {
         showState('error', err.message || 'Gagal memuat tagihan bulanan.');
-      } else {
+      } else if (!err || !err.isNetworkError) {
         window.BerKalaApp.showToast(err.message || 'Gagal menyegarkan data tagihan.', true);
       }
     }
@@ -468,6 +471,17 @@
       renderFilterBar();
       renderBillsList();
     } catch (err) {
+      if (err && err.isNetworkError && window.BerKalaSync) {
+        window.BerKalaSync.enqueue('toggleBillPayment', {
+          billId: item.id,
+          period: state.period,
+          paid: nextPaid,
+          actualAmount: nextAmount
+        });
+        saveCache();
+        window.BerKalaApp.showToast('Checklist tagihan disimpan offline.');
+        return;
+      }
       item.paid = prevState.paid;
       item.actualAmount = prevState.actualAmount;
       item.paidAt = prevState.paidAt;
@@ -529,7 +543,29 @@
       window.BerKalaApp.showToast('Pembayaran tagihan disimpan.');
       await loadBills();
     } catch (err) {
-      window.BerKalaApp.showToast(err.message || 'Gagal menyimpan pembayaran.', true);
+      if (err && err.isNetworkError && window.BerKalaSync) {
+        const target = state.editingPaymentItem;
+        target.paid = paid;
+        target.actualAmount = actualAmount;
+        target.paymentNote = note;
+        target.paidAt = paid ? new Date().toISOString() : '';
+        recomputeSummary();
+        saveCache();
+        renderSummary();
+        renderFilterBar();
+        renderBillsList();
+        window.BerKalaSync.enqueue('toggleBillPayment', {
+          billId: target.id,
+          period: state.period,
+          paid: paid,
+          actualAmount: actualAmount,
+          note: note
+        });
+        window.BerKalaApp.closeModal();
+        window.BerKalaApp.showToast('Pembayaran disimpan offline (akan sinkron saat online).');
+      } else {
+        window.BerKalaApp.showToast(err.message || 'Gagal menyimpan pembayaran.', true);
+      }
     } finally {
       btn.disabled = false;
     }

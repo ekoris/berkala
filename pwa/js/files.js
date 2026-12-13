@@ -715,6 +715,9 @@
       if (data.currentFolder && data.currentFolder.isRoot) {
         setCachedFolder('', data);
       }
+      if (window.BerKalaSync) {
+        window.BerKalaSync.markSynced();
+      }
       // Hanya render ulang jika user masih berada di folder yang sama & tidak sedang search
       if (!state.searchQuery && (state.currentFolderId === requestedKey || !cached || state.isRoot === Boolean(data.currentFolder && data.currentFolder.isRoot))) {
         applyFolderPayload(data);
