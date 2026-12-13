@@ -273,13 +273,6 @@
       nameEl.textContent = item.name;
       titleRow.appendChild(nameEl);
 
-      if (item.category) {
-        const catEl = document.createElement('span');
-        catEl.className = 'bill-cat-pill';
-        catEl.textContent = item.category;
-        titleRow.appendChild(catEl);
-      }
-
       if (!item.isActive) {
         const inactEl = document.createElement('span');
         inactEl.className = 'bill-cat-pill inactive';
@@ -315,15 +308,6 @@
           }
         });
         metaRow.appendChild(noteBtn);
-      }
-
-      if (item.paid) {
-        const paidStamp = document.createElement('span');
-        paidStamp.className = 'bill-paid-stamp';
-        paidStamp.textContent = item.paidAt
-          ? 'Lunas (' + formatShortDate(item.paidAt) + ')'
-          : 'Lunas';
-        metaRow.appendChild(paidStamp);
       }
 
       if (item.paymentNote) {
