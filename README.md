@@ -4,7 +4,7 @@
 
 ## Struktur Folder
 
-- `backend/` : Kode Google Apps Script (`appsscript.json`, `Config.gs`, `Auth.gs`, `DriveService.gs`, `NotesService.gs`, `Main.gs`)
+- `backend/` : Kode Google Apps Script (`appsscript.json`, `Config.gs`, `Auth.gs`, `DriveService.gs`, `NotesService.gs`, `BillsService.gs`, `AgendaService.gs`, `MembersService.gs`, `ReminderService.gs`, `Main.gs`)
 - `pwa/` : Aplikasi web statis PWA yang dihosting di GitHub Pages
 
 ---
@@ -17,7 +17,9 @@
    - Folder `BerKala - Arsip Keluarga` di Google Drive dan Spreadsheet `BerKala - Database Catatan` akan dibuat otomatis saat login pertama kali (atau saat menjalankan `setupInitial()`).
 2. **Segera ubah PIN bawaan:**
    - Buka tab **Pengaturan -> Keamanan: Ubah PIN / Passcode Keluarga** dan ganti `berkala2026` dengan PIN rahasia keluarga Anda.
-3. **Pasang di HP (Install PWA):**
+3. **Otorisasi Google Calendar (sekali saja setelah deploy backend):**
+   - Untuk memakai sinkronisasi **Agenda Keluarga** ke **Google Calendar**, buka Editor Google Apps Script -> pilih fungsi `authorizeCalendar` -> klik **Run** -> setujui izin akses Google Calendar.
+4. **Pasang di HP (Install PWA):**
    - **Android (Chrome):** Buka URL BerKala -> ketuk **Pasang Aplikasi BerKala** (atau menu titik tiga Chrome -> **Instal aplikasi**).
    - **iPhone / iPad (Safari):** Buka URL BerKala di **Safari** -> ketuk **Bagikan (Share)** -> **Tambah ke Layar Utama (Add to Home Screen)** -> **Tambah**.
 

@@ -25,6 +25,7 @@
     localStorage.removeItem(USER_KEY);
     localStorage.removeItem('berkala_drive_cache_v1');
     localStorage.removeItem('berkala_notes_cache_v1');
+    localStorage.removeItem('berkala_agenda_cache_v1');
     localStorage.removeItem('berkala_family_cache_v1');
     Object.keys(localStorage).forEach((k) => {
       if (k.startsWith('berkala_bills_cache_v1_')) {

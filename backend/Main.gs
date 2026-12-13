@@ -18,7 +18,7 @@ function doGet() {
   return jsonResponse_({
     ok: true,
     app: 'BerKala',
-    version: '1.9.0',
+    version: '1.10.0',
     configured: configured
   });
 }
@@ -178,6 +178,38 @@ function doPost(e) {
         break;
       case 'testBillReminder':
         data = testBillReminder(payload);
+        break;
+
+      // Agenda Keluarga & Google Calendar
+      case 'listAgendas':
+        data = listAgendas(payload);
+        break;
+      case 'createAgenda':
+        data = createAgenda(payload, user.name);
+        break;
+      case 'updateAgenda':
+        data = updateAgenda(payload.id, payload, user.name);
+        break;
+      case 'deleteAgenda':
+        data = deleteAgenda(payload.id);
+        break;
+      case 'syncAgendaToCalendar':
+        data = syncAgendaToCalendar(payload.id);
+        break;
+      case 'syncAllAgendasToCalendar':
+        data = syncAllAgendasToCalendar();
+        break;
+      case 'getCalendarConfig':
+        data = getCalendarConfig();
+        break;
+      case 'saveCalendarConfig':
+        data = saveCalendarConfig(payload);
+        break;
+      case 'listGoogleCalendars':
+        data = listGoogleCalendars();
+        break;
+      case 'createFamilyCalendar':
+        data = createFamilyCalendar(payload.name || '');
         break;
 
       default:

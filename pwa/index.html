@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.9.1">
+  <link rel="stylesheet" href="./css/style.css?v=1.10.0">
 </head>
 <body>
   <!-- Splash Loading Awal (sebelum sesi terverifikasi) -->
@@ -106,6 +106,15 @@
             <path d="M9 14l2 2 4-4"/>
           </svg>
           <span>Tagihan</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="agenda">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+          <span>Agenda</span>
         </button>
         <button type="button" class="nav-item" data-tab="family">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -362,6 +371,87 @@
           <div id="bills-list" class="bills-list" hidden></div>
         </section>
 
+        <!-- TAB: AGENDA KELUARGA (GOOGLE SHEETS & GOOGLE CALENDAR) -->
+        <section id="view-agenda" class="tab-view" hidden>
+          <div class="toolbar">
+            <div class="search-box">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input id="agenda-search-input" type="search" placeholder="Cari judul, tujuan, atau rincian agenda..." aria-label="Cari agenda keluarga">
+              <button id="agenda-search-clear" type="button" class="search-clear" aria-label="Hapus pencarian agenda" hidden>Batal</button>
+            </div>
+            <div class="toolbar-actions">
+              <button id="btn-agenda-calendar-settings" type="button" class="btn btn-secondary">
+                <span id="agenda-cal-dot" class="cal-status-dot" aria-hidden="true"></span>
+                <span>Google Calendar</span>
+              </button>
+              <button id="btn-new-agenda" type="button" class="btn btn-primary">+ Agenda</button>
+            </div>
+          </div>
+
+          <!-- Banner Status Google Calendar -->
+          <div id="agenda-calendar-banner" class="agenda-cal-banner" hidden>
+            <div class="agenda-cal-banner-info">
+              <svg class="agenda-cal-banner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                <line x1="16" y1="2" x2="16" y2="6"/>
+                <line x1="8" y1="2" x2="8" y2="6"/>
+                <line x1="3" y1="10" x2="21" y2="10"/>
+              </svg>
+              <div class="agenda-cal-banner-text">
+                <strong id="agenda-cal-banner-title">Google Calendar</strong>
+                <span id="agenda-cal-banner-sub" class="muted-note">Memeriksa koneksi Google Calendar...</span>
+              </div>
+            </div>
+            <div class="agenda-cal-banner-actions">
+              <button id="btn-agenda-sync-all" type="button" class="btn btn-secondary btn-sm">Sinkronkan Semua</button>
+              <button id="btn-agenda-open-cal-settings" type="button" class="btn btn-secondary btn-sm">Atur</button>
+            </div>
+          </div>
+
+          <!-- Ringkasan Agenda Keluarga -->
+          <div id="agenda-summary-card" class="bills-summary-card agenda-summary-card" hidden>
+            <div class="bills-metrics">
+              <div class="bills-metric">
+                <span class="bills-metric-label">Agenda Mendatang</span>
+                <strong id="agenda-stat-upcoming" class="bills-metric-value">0 Agenda</strong>
+              </div>
+              <div class="bills-metric">
+                <span class="bills-metric-label">Total Durasi</span>
+                <strong id="agenda-stat-days" class="bills-metric-value">0 Hari</strong>
+              </div>
+              <div class="bills-metric">
+                <span class="bills-metric-label">Total Anggaran</span>
+                <strong id="agenda-stat-budget" class="bills-metric-value metric-paid">Rp 0</strong>
+              </div>
+            </div>
+            <div class="bills-sub-summary">
+              <span>Anggaran mendatang: <strong id="agenda-stat-upcoming-budget">Rp 0</strong></span>
+              <span>Tersinkron GCal: <strong id="agenda-stat-synced">0 / 0</strong></span>
+            </div>
+          </div>
+
+          <div id="agenda-filter-bar" class="label-filter-bar" role="tablist" aria-label="Filter status agenda"></div>
+
+          <!-- State Loading / Error / Empty -->
+          <div id="agenda-loading" class="state-box" hidden>
+            <div class="spinner" aria-hidden="true"></div>
+            <p>Memuat agenda keluarga...</p>
+          </div>
+          <div id="agenda-error" class="state-box state-error" hidden>
+            <p id="agenda-error-msg">Gagal memuat daftar agenda.</p>
+            <button id="btn-agenda-retry" type="button" class="btn btn-secondary">Coba Lagi</button>
+          </div>
+          <div id="agenda-empty" class="state-box" hidden>
+            <p id="agenda-empty-msg">Belum ada agenda keluarga. Rencanakan perjalanan atau kegiatan keluarga pertama Anda.</p>
+            <button id="btn-empty-agenda" type="button" class="btn btn-primary">+ Tambah Agenda</button>
+          </div>
+
+          <div id="agenda-list" class="agenda-list" hidden></div>
+        </section>
+
         <!-- TAB 3: MANAJEMEN KELUARGA -->
         <section id="view-family" class="tab-view" hidden>
           <div class="family-toolbar">
@@ -466,6 +556,17 @@
                 </div>
                 <button id="btn-save-finance" type="submit" class="btn btn-primary">Simpan Pemasukan</button>
               </form>
+            </div>
+
+            <!-- Kartu Integrasi Google Calendar -->
+            <div class="settings-card">
+              <h2 class="card-heading">Integrasi Google Calendar</h2>
+              <p class="card-desc">Hubungkan Agenda Keluarga ke Google Calendar agar jadwal perjalanan dan kegiatan keluarga otomatis masuk ke kalender Google.</p>
+              <p id="settings-calendar-status" class="muted-note">Memuat status koneksi Google Calendar...</p>
+              <div class="settings-form-actions">
+                <button id="btn-settings-open-calendar" type="button" class="btn btn-primary">Atur Google Calendar</button>
+                <button id="btn-settings-sync-calendar" type="button" class="btn btn-secondary">Sinkronkan Semua Agenda</button>
+              </div>
             </div>
 
             <!-- Kartu Pengingat Tagihan WhatsApp -->
@@ -587,6 +688,15 @@
           <path d="M9 14l2 2 4-4"/>
         </svg>
         <span>Tagihan</span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-tab="agenda">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+        <span>Agenda</span>
       </button>
       <button type="button" class="bottom-nav-item" data-tab="family">
         <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -943,6 +1053,153 @@
       </form>
     </div>
 
+    <!-- Modal: Buat / Edit Agenda Keluarga -->
+    <div id="modal-agenda" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="modal-agenda-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-agenda-title" class="modal-title">Tambah Agenda Keluarga</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <form id="form-agenda" class="modal-body stack-form">
+        <div class="field">
+          <label for="agenda-title">Judul Agenda</label>
+          <input id="agenda-title" type="text" required placeholder="Contoh: Liburan Keluarga ke Bandung">
+        </div>
+        <div class="field">
+          <label for="agenda-destination">Tujuan / Lokasi</label>
+          <input id="agenda-destination" type="text" placeholder="Contoh: Lembang, Bandung atau Rumah Nenek">
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="agenda-start-date">Tanggal Mulai</label>
+            <input id="agenda-start-date" type="date" required>
+          </div>
+          <div class="field">
+            <label for="agenda-duration-days">Berapa Hari</label>
+            <input id="agenda-duration-days" type="number" min="1" max="365" value="1" required>
+          </div>
+        </div>
+        <p id="agenda-date-preview" class="muted-note agenda-date-preview" hidden></p>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="agenda-budget">Anggaran Budget (Rp)</label>
+            <input id="agenda-budget" type="number" min="0" step="1" placeholder="Contoh: 2500000">
+          </div>
+          <div class="field">
+            <label for="agenda-status">Status</label>
+            <select id="agenda-status">
+              <option value="planned">Direncanakan</option>
+              <option value="done">Selesai</option>
+              <option value="cancelled">Dibatalkan</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="agenda-details">Agendanya Apa / Rincian Kegiatan</label>
+          <textarea id="agenda-details" rows="5" placeholder="Tulis susunan acara, tempat yang dikunjungi, atau catatan penting..."></textarea>
+        </div>
+        <label class="checkbox-row">
+          <input id="agenda-sync-calendar" type="checkbox" checked>
+          <span>Sinkronkan otomatis ke Google Calendar</span>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+          <button id="btn-submit-agenda" type="submit" class="btn btn-primary">Simpan Agenda</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Modal: Detail Agenda Keluarga -->
+    <div id="modal-agenda-detail" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="agenda-detail-title" hidden>
+      <div class="modal-header">
+        <h2 id="agenda-detail-title" class="modal-title">Detail Agenda</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <div class="modal-body stack-form">
+        <div id="agenda-detail-badges" class="agenda-detail-badges"></div>
+        <div class="agenda-detail-grid">
+          <div class="agenda-detail-item">
+            <span class="agenda-detail-label">Tanggal &amp; Durasi</span>
+            <strong id="agenda-detail-dates">-</strong>
+          </div>
+          <div class="agenda-detail-item">
+            <span class="agenda-detail-label">Tujuan</span>
+            <strong id="agenda-detail-destination">-</strong>
+          </div>
+          <div class="agenda-detail-item">
+            <span class="agenda-detail-label">Anggaran Budget</span>
+            <strong id="agenda-detail-budget">Rp 0</strong>
+          </div>
+          <div class="agenda-detail-item">
+            <span class="agenda-detail-label">Google Calendar</span>
+            <strong id="agenda-detail-cal-status">-</strong>
+          </div>
+        </div>
+        <div class="field">
+          <span class="agenda-detail-label">Rincian Agenda</span>
+          <div id="agenda-detail-content" class="note-detail-content"></div>
+        </div>
+        <p id="agenda-detail-meta" class="muted-note"></p>
+      </div>
+      <div class="modal-footer agenda-detail-actions">
+        <a id="btn-agenda-detail-gcal" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer">Buka Google Calendar</a>
+        <button id="btn-agenda-detail-sync" type="button" class="btn btn-secondary">Sinkronkan</button>
+        <button id="btn-agenda-detail-toggle-done" type="button" class="btn btn-secondary">Tandai Selesai</button>
+        <button id="btn-agenda-detail-edit" type="button" class="btn btn-primary">Ubah</button>
+        <button id="btn-agenda-detail-delete" type="button" class="btn btn-danger">Hapus</button>
+      </div>
+    </div>
+
+    <!-- Modal: Koneksi Google Calendar -->
+    <div id="modal-calendar-settings" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="modal-calendar-settings-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-calendar-settings-title" class="modal-title">Koneksi Google Calendar</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <div class="modal-body stack-form">
+        <div id="calendar-settings-loading" class="inline-loading">
+          <div class="spinner-sm" aria-hidden="true"></div>
+          <span>Memeriksa koneksi Google Calendar...</span>
+        </div>
+        <div id="calendar-auth-guide" class="agenda-auth-guide" hidden>
+          <strong>Perlu Otorisasi Google Calendar (1 Kali Saja)</strong>
+          <ol>
+            <li>Buka Editor Google Apps Script backend BerKala.</li>
+            <li>Pilih fungsi <code>authorizeCalendar</code> lalu klik <strong>Run</strong>.</li>
+            <li>Klik <strong>Review permissions</strong> &rarr; pilih akun Google &rarr; klik <strong>Allow / Izinkan</strong>, lalu deploy ulang versi baru Web App jika diminta.</li>
+          </ol>
+        </div>
+        <form id="form-calendar-settings" class="stack-form" hidden>
+          <div id="calendar-settings-status-box" class="agenda-cal-status-box"></div>
+          <label class="checkbox-row">
+            <input id="calendar-enabled" type="checkbox" checked>
+            <span>Aktifkan koneksi Google Calendar</span>
+          </label>
+          <label class="checkbox-row">
+            <input id="calendar-auto-sync" type="checkbox" checked>
+            <span>Sinkronkan otomatis saat tambah, ubah, atau hapus agenda</span>
+          </label>
+          <div class="settings-form-actions">
+            <button id="btn-load-google-calendars" type="button" class="btn btn-secondary btn-sm">Muat Daftar Kalender</button>
+            <button id="btn-create-family-calendar" type="button" class="btn btn-secondary btn-sm">+ Buat Kalender Keluarga</button>
+          </div>
+          <div class="field">
+            <label for="calendar-select">Pilih Kalender Google</label>
+            <select id="calendar-select">
+              <option value="primary">Kalender Utama (Default)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="calendar-id-input">ID Kalender Google (opsional / kustom)</label>
+            <input id="calendar-id-input" type="text" placeholder="primary atau xxxx@group.calendar.google.com">
+          </div>
+          <div class="modal-footer">
+            <button id="btn-modal-sync-all-agendas" type="button" class="btn btn-secondary">Sinkronkan Semua Agenda</button>
+            <button id="btn-save-calendar-settings" type="submit" class="btn btn-primary">Simpan Koneksi</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <!-- Modal: Konfirmasi Hapus -->
     <div id="modal-confirm" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title" hidden>
       <div class="modal-header">
@@ -962,13 +1219,14 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.9.1"></script>
-  <script src="./js/api.js?v=1.9.1"></script>
-  <script src="./js/auth.js?v=1.9.1"></script>
-  <script src="./js/files.js?v=1.9.1"></script>
-  <script src="./js/notes.js?v=1.9.1"></script>
-  <script src="./js/bills.js?v=1.9.1"></script>
-  <script src="./js/family.js?v=1.9.1"></script>
-  <script src="./js/app.js?v=1.9.1"></script>
+  <script src="./config.js?v=1.10.0"></script>
+  <script src="./js/api.js?v=1.10.0"></script>
+  <script src="./js/auth.js?v=1.10.0"></script>
+  <script src="./js/files.js?v=1.10.0"></script>
+  <script src="./js/notes.js?v=1.10.0"></script>
+  <script src="./js/bills.js?v=1.10.0"></script>
+  <script src="./js/agenda.js?v=1.10.0"></script>
+  <script src="./js/family.js?v=1.10.0"></script>
+  <script src="./js/app.js?v=1.10.0"></script>
 </body>
 </html>
