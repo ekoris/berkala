@@ -599,6 +599,23 @@
       deferredInstallPrompt = null;
       updateInstallUi();
     });
+
+    // Blokir pinch-zoom agar PWA terasa seperti aplikasi native di iOS & Android
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach((evtName) => {
+      document.addEventListener(evtName, (e) => {
+        e.preventDefault();
+      });
+    });
+
+    document.addEventListener(
+      'touchmove',
+      (e) => {
+        if (e.touches && e.touches.length > 1) {
+          e.preventDefault();
+        }
+      },
+      { passive: false }
+    );
   }
 
   async function bootstrap() {

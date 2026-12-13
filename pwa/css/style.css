@@ -59,6 +59,12 @@ body {
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 [hidden] {
@@ -77,6 +83,13 @@ select {
   font-family: inherit;
   font-size: 1rem;
   color: inherit;
+}
+
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-user-select: text;
 }
 
 /* Buttons */
@@ -1316,6 +1329,7 @@ select {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   user-select: text;
+  -webkit-user-select: text;
   max-height: 55dvh;
   overflow-y: auto;
 }
@@ -1659,6 +1673,8 @@ select {
   max-height: 60dvh;
   overflow: auto;
   margin: 0;
+  user-select: text;
+  -webkit-user-select: text;
   padding: 14px;
   background: var(--bg);
   border: 1px solid var(--border);

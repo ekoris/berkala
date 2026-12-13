@@ -429,7 +429,7 @@
     }
   }
 
-  async function loadThumbnailsForFiles(filesToRender, token) {
+  async function loadThumbnailsForFiles(filesToRender, token, previewMap) {
     const missing = filesToRender.filter((f) => !thumbnailCache.has(f.id));
     if (missing.length === 0) return;
 
@@ -451,20 +451,16 @@
           thumbnailCache.set(file.id, url);
 
           if (token !== filesRenderToken || state.viewMode !== 'grid') return;
-          const previewEl = document.querySelector(
-            '[data-thumb-file-id="' + CSS.escape(file.id) + '"]'
-          );
-          if (previewEl) {
+          const previewEl = previewMap.get(file.id);
+          if (previewEl && previewEl.isConnected) {
             applyThumbnailToPreview(previewEl, file, url);
           }
         });
       } catch (err) {
         if (token !== filesRenderToken || state.viewMode !== 'grid') return;
         batch.forEach((file) => {
-          const previewEl = document.querySelector(
-            '[data-thumb-file-id="' + CSS.escape(file.id) + '"]'
-          );
-          if (previewEl) {
+          const previewEl = previewMap.get(file.id);
+          if (previewEl && previewEl.isConnected) {
             previewEl.classList.remove('is-loading-thumb');
           }
         });
@@ -480,6 +476,8 @@
     filesList.innerHTML = '';
 
     if (state.viewMode === 'grid') {
+      const previewMap = new Map();
+
       filesToRender.forEach((file) => {
         const card = document.createElement('article');
         card.className = 'file-card';
@@ -488,8 +486,8 @@
         previewBtn.type = 'button';
         previewBtn.className = 'file-card-preview';
         previewBtn.setAttribute('aria-label', 'Pratinjau ' + file.name);
-        previewBtn.setAttribute('data-thumb-file-id', file.id);
         previewBtn.addEventListener('click', () => openPreviewModal(file));
+        previewMap.set(file.id, previewBtn);
 
         if (thumbnailCache.has(file.id)) {
           applyThumbnailToPreview(previewBtn, file, thumbnailCache.get(file.id));
@@ -541,7 +539,7 @@
         filesList.appendChild(card);
       });
 
-      loadThumbnailsForFiles(filesToRender, token);
+      loadThumbnailsForFiles(filesToRender, token, previewMap);
       return;
     }
 
