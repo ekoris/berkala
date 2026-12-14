@@ -564,6 +564,26 @@
     });
   }
 
+  function upsertAgendaLocal(saved) {
+    if (!saved || !saved.id) return;
+    const idx = state.agendas.findIndex((a) => a.id === saved.id);
+    if (idx !== -1) {
+      state.agendas[idx] = saved;
+    } else {
+      state.agendas.push(saved);
+    }
+    state.agendas.sort((a, b) => {
+      const dateCmp = String(a.startDate || '').localeCompare(String(b.startDate || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return String(a.title || '').localeCompare(String(b.title || ''));
+    });
+    recomputeSummary();
+    saveCache();
+    renderSummary();
+    renderFilterBar();
+    renderAgendaList();
+  }
+
   function applyAgendaPayload(data) {
     state.agendas = Array.isArray(data.agendas) ? data.agendas : [];
     state.today = data.today || getTodayYmd();
@@ -709,7 +729,9 @@
         res = await window.BerKalaApi.callApi('createAgenda', payload);
       }
 
-      await loadAgendas({ skipCache: true });
+      if (res && res.agenda) {
+        upsertAgendaLocal(res.agenda);
+      }
       window.BerKalaApp.closeModal(true);
 
       if (res.calendarWarning) {
@@ -717,6 +739,7 @@
           state.calendarStatus.needsAuth = true;
           state.calendarStatus.connected = false;
           state.calendarStatus.error = res.calendarWarning;
+          renderCalendarStatus();
         }
         window.BerKalaApp.showToast(
           'Agenda disimpan, namun sinkronisasi Google Calendar gagal: ' + res.calendarWarning,
@@ -864,7 +887,9 @@
     try {
       const res = await window.BerKalaApi.callApi('syncAgendaToCalendar', { id: item.id });
       window.BerKalaApp.showToast('Agenda tersinkron ke Google Calendar.');
-      await loadAgendas({ skipCache: true });
+      if (res && res.agenda) {
+        upsertAgendaLocal(res.agenda);
+      }
       if (btn && btn.isConnected) {
         window.BerKalaApp.setButtonLoading(btn, false);
       }
@@ -898,7 +923,9 @@
       window.BerKalaApp.showToast(
         nextStatus === 'done' ? 'Agenda ditandai selesai.' : 'Agenda dibuka kembali.'
       );
-      await loadAgendas({ skipCache: true });
+      if (res && res.agenda) {
+        upsertAgendaLocal(res.agenda);
+      }
       if (btn && btn.isConnected) {
         window.BerKalaApp.setButtonLoading(btn, false);
       }
@@ -951,7 +978,12 @@
           } else {
             window.BerKalaApp.showToast('Agenda "' + item.title + '" dihapus.');
           }
-          await loadAgendas({ skipCache: true });
+          state.agendas = state.agendas.filter((a) => a.id !== item.id);
+          recomputeSummary();
+          saveCache();
+          renderSummary();
+          renderFilterBar();
+          renderAgendaList();
         } catch (err) {
           if (err && err.isNetworkError && window.BerKalaSync) {
             state.agendas = state.agendas.filter((a) => a.id !== item.id);

@@ -298,6 +298,27 @@
     }
   }
 
+  function sortNotesLocal() {
+    state.notes.sort((a, b) => {
+      const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+      if (pinDiff !== 0) return pinDiff;
+      return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
+    });
+  }
+
+  function upsertNoteLocal(saved) {
+    if (!saved || !saved.id) return;
+    const idx = state.notes.findIndex((n) => n.id === saved.id);
+    if (idx !== -1) {
+      state.notes[idx] = saved;
+    } else {
+      state.notes.push(saved);
+    }
+    sortNotesLocal();
+    saveNotesCache();
+    renderNotesGrid();
+  }
+
   function saveNotesCache() {
     try {
       localStorage.setItem(
@@ -314,11 +335,11 @@
     window.BerKalaApp.setButtonLoading(btn, true);
     const nextPinned = !note.pinned;
     try {
-      await window.BerKalaApi.callApi('updateNote', {
+      const saved = await window.BerKalaApi.callApi('updateNote', {
         id: note.id,
         pinned: nextPinned
       });
-      await loadNotes({ skipCache: true });
+      upsertNoteLocal(saved);
     } catch (err) {
       if (err && err.isNetworkError && window.BerKalaSync) {
         note.pinned = nextPinned;
@@ -430,15 +451,16 @@
     };
 
     try {
+      let saved;
       if (state.editingNote) {
         payload.id = state.editingNote.id;
-        await window.BerKalaApi.callApi('updateNote', payload);
+        saved = await window.BerKalaApi.callApi('updateNote', payload);
         window.BerKalaApp.showToast('Catatan berhasil diperbarui.');
       } else {
-        await window.BerKalaApi.callApi('createNote', payload);
+        saved = await window.BerKalaApi.callApi('createNote', payload);
         window.BerKalaApp.showToast('Catatan baru berhasil disimpan.');
       }
-      await loadNotes({ skipCache: true });
+      upsertNoteLocal(saved);
       window.BerKalaApp.closeModal(true);
     } catch (err) {
       if (err && err.isNetworkError && window.BerKalaSync) {
@@ -489,7 +511,9 @@
         try {
           await window.BerKalaApi.callApi('deleteNote', { id: note.id });
           window.BerKalaApp.showToast('Catatan berhasil dihapus.');
-          await loadNotes({ skipCache: true });
+          state.notes = state.notes.filter((n) => n.id !== note.id);
+          saveNotesCache();
+          renderNotesGrid();
         } catch (err) {
           if (err && err.isNetworkError && window.BerKalaSync) {
             state.notes = state.notes.filter((n) => n.id !== note.id);

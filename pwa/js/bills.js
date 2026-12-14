@@ -126,6 +126,85 @@
     };
   }
 
+  function sortByDueDayAndName(a, b) {
+    const da = a.dueDay === '' || a.dueDay === null || a.dueDay === undefined ? 999 : Number(a.dueDay);
+    const db = b.dueDay === '' || b.dueDay === null || b.dueDay === undefined ? 999 : Number(b.dueDay);
+    if (da !== db) {
+      return da - db;
+    }
+    return String(a.name || '').localeCompare(String(b.name || ''));
+  }
+
+  function applyMasterToLocalState(saved) {
+    if (!saved || !saved.id) return;
+
+    const masterIdx = state.masters.findIndex((m) => m.id === saved.id);
+    if (masterIdx !== -1) {
+      state.masters[masterIdx] = saved;
+    } else {
+      state.masters.push(saved);
+    }
+    state.masters.sort((a, b) => {
+      if (a.isActive !== b.isActive) {
+        return a.isActive ? -1 : 1;
+      }
+      return sortByDueDayAndName(a, b);
+    });
+
+    const itemIdx = state.items.findIndex((it) => it.id === saved.id);
+    if (itemIdx !== -1) {
+      const existingItem = state.items[itemIdx];
+      if (!saved.isActive && !existingItem.paid) {
+        state.items.splice(itemIdx, 1);
+      } else {
+        existingItem.name = saved.name;
+        existingItem.category = saved.category;
+        existingItem.estimatedAmount = Number(saved.estimatedAmount) || 0;
+        existingItem.dueDay = saved.dueDay;
+        existingItem.notes = saved.notes || '';
+        existingItem.isActive = Boolean(saved.isActive);
+        existingItem.sortOrder = Number(saved.sortOrder) || 0;
+        existingItem.paymentMethod = saved.paymentMethod || '';
+        if (!existingItem.paid) {
+          existingItem.actualAmount = Number(saved.estimatedAmount) || 0;
+        }
+      }
+    } else if (saved.isActive) {
+      state.items.push({
+        id: saved.id,
+        name: saved.name,
+        category: saved.category,
+        estimatedAmount: Number(saved.estimatedAmount) || 0,
+        dueDay: saved.dueDay,
+        notes: saved.notes || '',
+        isActive: true,
+        sortOrder: Number(saved.sortOrder) || 0,
+        paid: false,
+        actualAmount: Number(saved.estimatedAmount) || 0,
+        paidAt: '',
+        paidBy: '',
+        paymentNote: '',
+        paymentId: '',
+        paymentMethod: saved.paymentMethod || ''
+      });
+    }
+
+    state.items.sort(sortByDueDayAndName);
+    recomputeSummary();
+    saveCache();
+    renderSummary();
+    renderBillsList();
+  }
+
+  function removeMasterFromLocalState(id) {
+    state.masters = state.masters.filter((m) => m.id !== id);
+    state.items = state.items.filter((it) => it.id !== id);
+    recomputeSummary();
+    saveCache();
+    renderSummary();
+    renderBillsList();
+  }
+
   function saveCache() {
     try {
       localStorage.setItem(
@@ -567,14 +646,27 @@
     window.BerKalaApp.setButtonLoading(btn, true, 'Menyimpan...');
 
     try {
-      await window.BerKalaApi.callApi('toggleBillPayment', {
-        billId: state.editingPaymentItem.id,
+      const item = state.editingPaymentItem;
+      const res = await window.BerKalaApi.callApi('toggleBillPayment', {
+        billId: item.id,
         period: state.period,
         paid: paid,
         actualAmount: actualAmount,
         note: note
       });
-      await loadBills();
+      item.paid = Boolean(res.paid);
+      item.actualAmount = item.paid ? Number(res.actualAmount) || 0 : Number(item.estimatedAmount) || 0;
+      item.paidAt = res.paidAt || '';
+      item.paidBy = res.paidBy || '';
+      item.paymentNote = res.note || '';
+      item.paymentId = res.id || item.paymentId || '';
+      if (!item.isActive && !item.paid) {
+        state.items = state.items.filter((it) => it.id !== item.id);
+      }
+      recomputeSummary();
+      saveCache();
+      renderSummary();
+      renderBillsList();
       window.BerKalaApp.closeModal(true);
       window.BerKalaApp.showToast('Pembayaran tagihan disimpan.');
     } catch (err) {
@@ -745,20 +837,23 @@
         paymentMethod: paymentMethod
       };
 
+      let saved;
       if (state.editingMaster) {
         payload.id = state.editingMaster.id;
         payload.isActive = isActive;
-        await window.BerKalaApi.callApi('updateBillMaster', payload);
+        saved = await window.BerKalaApi.callApi('updateBillMaster', payload);
         window.BerKalaApp.showToast('Master tagihan diperbarui.');
       } else {
-        await window.BerKalaApi.callApi('createBillMaster', payload);
+        saved = await window.BerKalaApi.callApi('createBillMaster', payload);
         window.BerKalaApp.showToast('Master tagihan baru ditambahkan.');
       }
 
       const reopenManage = state.returnToManageAfterMasterEdit;
       state.returnToManageAfterMasterEdit = false;
-      await loadBills();
-      if (reopenManage) {
+      if (saved && saved.id) {
+        applyMasterToLocalState(saved);
+      }
+      if (reopenManage || !document.getElementById('bills-manage-panel').hidden) {
         renderManageMastersList();
       }
       window.BerKalaApp.closeModal(true);
@@ -834,14 +929,16 @@
       toggleBtn.addEventListener('click', async () => {
         window.BerKalaApp.setButtonLoading(toggleBtn, true, 'Menyimpan...');
         try {
-          await window.BerKalaApi.callApi('updateBillMaster', {
+          const saved = await window.BerKalaApi.callApi('updateBillMaster', {
             id: m.id,
             isActive: !m.isActive
           });
           window.BerKalaApp.showToast(
             m.isActive ? '"' + m.name + '" dinonaktifkan.' : '"' + m.name + '" diaktifkan.'
           );
-          await loadBills();
+          if (saved && saved.id) {
+            applyMasterToLocalState(saved);
+          }
           renderManageMastersList();
         } catch (err) {
           window.BerKalaApp.showToast(err.message || 'Gagal mengubah status tagihan.', true);
@@ -863,7 +960,7 @@
           async () => {
             await window.BerKalaApi.callApi('deleteBillMaster', { id: m.id });
             window.BerKalaApp.showToast('Master tagihan "' + m.name + '" dihapus.');
-            await loadBills();
+            removeMasterFromLocalState(m.id);
             renderManageMastersList();
           }
         );

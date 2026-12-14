@@ -111,6 +111,26 @@
     showState('content');
   }
 
+  function saveMembersCache() {
+    try {
+      localStorage.setItem(FAMILY_CACHE_KEY, JSON.stringify({ members: state.members }));
+    } catch (err) {
+      // Abaikan quota penuh
+    }
+  }
+
+  function upsertMemberLocal(saved) {
+    if (!saved || !saved.id) return;
+    const idx = state.members.findIndex((m) => m.id === saved.id);
+    if (idx !== -1) {
+      state.members[idx] = saved;
+    } else {
+      state.members.push(saved);
+    }
+    saveMembersCache();
+    renderMembers();
+  }
+
   async function loadMembers() {
     let hasCache = false;
     try {
@@ -206,6 +226,7 @@
     window.BerKalaApp.setButtonLoading(btn, true, 'Menyimpan...');
 
     try {
+      let saved;
       if (state.editingMember) {
         const payload = {
           id: state.editingMember.id,
@@ -216,17 +237,17 @@
         if (pin) {
           payload.newPin = pin;
         }
-        await window.BerKalaApi.callApi('updateMember', payload);
+        saved = await window.BerKalaApi.callApi('updateMember', payload);
         window.BerKalaApp.showToast('Data anggota keluarga diperbarui.');
       } else {
-        await window.BerKalaApi.callApi('createMember', {
+        saved = await window.BerKalaApi.callApi('createMember', {
           name: name,
           role: role,
           pin: pin
         });
         window.BerKalaApp.showToast('Anggota keluarga berhasil ditambahkan.');
       }
-      await loadMembers();
+      upsertMemberLocal(saved);
       window.BerKalaApp.closeModal(true);
     } catch (err) {
       window.BerKalaApp.showToast(err.message || 'Gagal menyimpan data anggota.', true);
@@ -239,7 +260,7 @@
   async function toggleMemberStatus(member) {
     const nextStatus = member.status === 'active' ? 'inactive' : 'active';
     try {
-      await window.BerKalaApi.callApi('updateMember', {
+      const saved = await window.BerKalaApi.callApi('updateMember', {
         id: member.id,
         status: nextStatus
       });
@@ -248,7 +269,7 @@
           ? member.name + ' diaktifkan kembali.'
           : member.name + ' dinonaktifkan.'
       );
-      await loadMembers();
+      upsertMemberLocal(saved);
     } catch (err) {
       window.BerKalaApp.showToast(err.message || 'Gagal mengubah status.', true);
     }
@@ -260,7 +281,9 @@
       async () => {
         await window.BerKalaApi.callApi('deleteMember', { id: member.id });
         window.BerKalaApp.showToast('Anggota keluarga dihapus.');
-        await loadMembers();
+        state.members = state.members.filter((m) => m.id !== member.id);
+        saveMembersCache();
+        renderMembers();
       }
     );
   }
