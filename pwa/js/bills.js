@@ -72,7 +72,9 @@
       estimatedTotal: 0,
       income: 0,
       expense: 0,
-      remaining: 0
+      remaining: 0,
+      cashTotal: 0,
+      onlineTotal: 0
     },
     filter: 'all',
     editingMaster: null,
@@ -85,6 +87,8 @@
     let paidTotal = 0;
     let unpaidTotal = 0;
     let estimatedTotal = 0;
+    let cashTotal = 0;
+    let onlineTotal = 0;
 
     state.items.forEach((item) => {
       const est = Number(item.estimatedAmount) || 0;
@@ -95,6 +99,11 @@
         paidTotal += act;
       } else {
         unpaidTotal += est;
+      }
+      if (item.paymentMethod === 'cash') {
+        cashTotal += act;
+      } else if (item.paymentMethod === 'online') {
+        onlineTotal += act;
       }
     });
 
@@ -111,7 +120,9 @@
       estimatedTotal: estimatedTotal,
       income: income,
       expense: expense,
-      remaining: income - expense
+      remaining: income - expense,
+      cashTotal: cashTotal,
+      onlineTotal: onlineTotal
     };
   }
 
@@ -177,6 +188,8 @@
 
     document.getElementById('bills-paid-total').textContent = formatRupiah(s.paidTotal);
     document.getElementById('bills-unpaid-total').textContent = formatRupiah(s.unpaidTotal);
+    document.getElementById('bills-cash-total').textContent = formatRupiah(s.cashTotal || 0);
+    document.getElementById('bills-online-total').textContent = formatRupiah(s.onlineTotal || 0);
   }
 
   function isOverdue(item) {
@@ -295,6 +308,13 @@
         nameEl.className = 'bill-name';
         nameEl.textContent = item.name;
         titleRow.appendChild(nameEl);
+
+        if (item.paymentMethod === 'cash' || item.paymentMethod === 'online') {
+          const methodEl = document.createElement('span');
+          methodEl.className = 'bill-method-tag is-' + item.paymentMethod;
+          methodEl.textContent = item.paymentMethod === 'cash' ? 'Cash' : 'Online';
+          titleRow.appendChild(methodEl);
+        }
 
         if (!item.isActive) {
           const inactEl = document.createElement('span');
@@ -639,6 +659,17 @@
     });
   }
 
+  function setPaymentMethodChip(method) {
+    const clean = method === 'cash' || method === 'online' ? method : '';
+    const hiddenInput = document.getElementById('bill-master-method');
+    if (hiddenInput) hiddenInput.value = clean;
+    const wrap = document.getElementById('bill-method-chips');
+    if (!wrap) return;
+    wrap.querySelectorAll('[data-pay-method]').forEach((btn) => {
+      btn.classList.toggle('selected', btn.getAttribute('data-pay-method') === clean);
+    });
+  }
+
   function openBillMasterModal(master, fromManagePanel) {
     state.editingMaster = master || null;
     state.returnToManageAfterMasterEdit = Boolean(fromManagePanel);
@@ -650,6 +681,7 @@
     const catValue = master ? master.category || 'Utilitas' : 'Utilitas';
     document.getElementById('bill-master-category').value = catValue;
     renderCategorySuggestions(catValue);
+    setPaymentMethodChip(master ? master.paymentMethod || '' : '');
     window.BerKalaApp.setMoneyInputValue(
       'bill-master-amount',
       master && master.estimatedAmount > 0 ? master.estimatedAmount : 0,
@@ -676,6 +708,7 @@
     const estimatedAmount = window.BerKalaApp.parseMoneyInput('bill-master-amount');
     const dueDayRaw = document.getElementById('bill-master-due-day').value.trim();
     const notes = document.getElementById('bill-master-notes').value.trim();
+    const paymentMethod = (document.getElementById('bill-master-method').value || '').trim();
     const isActive = document.getElementById('bill-master-active').checked;
 
     if (!name) {
@@ -708,7 +741,8 @@
         category: category,
         estimatedAmount: estimatedAmount,
         dueDay: dueDay,
-        notes: notes
+        notes: notes,
+        paymentMethod: paymentMethod
       };
 
       if (state.editingMaster) {
@@ -762,6 +796,13 @@
       const title = document.createElement('strong');
       title.textContent = m.name;
       head.appendChild(title);
+
+      if (m.paymentMethod === 'cash' || m.paymentMethod === 'online') {
+        const methodEl = document.createElement('span');
+        methodEl.className = 'bill-method-tag is-' + m.paymentMethod;
+        methodEl.textContent = m.paymentMethod === 'cash' ? 'Cash' : 'Online';
+        head.appendChild(methodEl);
+      }
 
       const statusBadge = document.createElement('span');
       statusBadge.className = m.isActive ? 'status-badge active' : 'status-badge inactive';
@@ -880,6 +921,17 @@
     document.getElementById('bill-master-category').addEventListener('input', (e) => {
       renderCategorySuggestions(e.target.value);
     });
+
+    const methodChips = document.getElementById('bill-method-chips');
+    if (methodChips) {
+      methodChips.querySelectorAll('[data-pay-method]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.getAttribute('data-pay-method');
+          const current = document.getElementById('bill-master-method').value;
+          setPaymentMethodChip(current === val ? '' : val);
+        });
+      });
+    }
 
     document.getElementById('form-bill-master').addEventListener('submit', submitBillMaster);
     document.getElementById('form-bill-payment').addEventListener('submit', submitBillPayment);

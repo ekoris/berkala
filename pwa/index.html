@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.11.10">
+  <link rel="stylesheet" href="./css/style.css?v=1.12.0">
 </head>
 <body>
   <!-- Splash Loading Awal (sebelum sesi terverifikasi) -->
@@ -368,6 +368,10 @@
               <div class="bills-sub-summary">
                 <span>Sudah bayar: <strong id="bills-paid-total">Rp 0</strong></span>
                 <span>Belum bayar: <strong id="bills-unpaid-total">Rp 0</strong></span>
+              </div>
+              <div class="bills-sub-summary">
+                <span>Cash: <strong id="bills-cash-total">Rp 0</strong></span>
+                <span>Online: <strong id="bills-online-total">Rp 0</strong></span>
               </div>
             </div>
 
@@ -1050,6 +1054,14 @@
           </div>
         </div>
         <div class="field">
+          <span class="field-label">Metode Pembayaran (Tag)</span>
+          <input id="bill-master-method" type="hidden" value="">
+          <div id="bill-method-chips" class="bill-method-chips" role="group" aria-label="Tag metode pembayaran">
+            <button type="button" class="picker-chip" data-pay-method="online">Online</button>
+            <button type="button" class="picker-chip" data-pay-method="cash">Cash</button>
+          </div>
+        </div>
+        <div class="field">
           <label for="bill-master-notes">No. Pelanggan / Catatan (opsional)</label>
           <input id="bill-master-notes" type="text" placeholder="Contoh: ID Pel 5382910293 atau BCA VA ...">
         </div>
@@ -1263,14 +1275,14 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.11.10"></script>
-  <script src="./js/api.js?v=1.11.10"></script>
-  <script src="./js/auth.js?v=1.11.10"></script>
-  <script src="./js/files.js?v=1.11.10"></script>
-  <script src="./js/notes.js?v=1.11.10"></script>
-  <script src="./js/bills.js?v=1.11.10"></script>
-  <script src="./js/agenda.js?v=1.11.10"></script>
-  <script src="./js/family.js?v=1.11.10"></script>
-  <script src="./js/app.js?v=1.11.10"></script>
+  <script src="./config.js?v=1.12.0"></script>
+  <script src="./js/api.js?v=1.12.0"></script>
+  <script src="./js/auth.js?v=1.12.0"></script>
+  <script src="./js/files.js?v=1.12.0"></script>
+  <script src="./js/notes.js?v=1.12.0"></script>
+  <script src="./js/bills.js?v=1.12.0"></script>
+  <script src="./js/agenda.js?v=1.12.0"></script>
+  <script src="./js/family.js?v=1.12.0"></script>
+  <script src="./js/app.js?v=1.12.0"></script>
 </body>
 </html>

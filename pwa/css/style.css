@@ -2476,6 +2476,37 @@ textarea {
   font-size: 0.78rem;
 }
 
+.bill-method-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bill-method-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.bill-method-tag.is-cash {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.bill-method-tag.is-online {
+  background: rgba(30, 77, 59, 0.12);
+  color: var(--primary);
+}
+
+[data-theme="dark"] .bill-method-tag.is-online {
+  background: rgba(60, 141, 107, 0.22);
+  color: #6EE7B7;
+}
+
 .bills-manage-toolbar {
   display: flex;
   align-items: center;

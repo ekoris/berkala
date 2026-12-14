@@ -15,7 +15,8 @@ var BILLS_MASTER_HEADERS = [
   'created_at',
   'updated_at',
   'created_by',
-  'updated_by'
+  'updated_by',
+  'payment_method'
 ];
 
 var DEFAULT_INCOME_PROP_KEY = 'DEFAULT_MONTHLY_INCOME';
@@ -70,6 +71,8 @@ function ensureBillsSheets_(spreadsheet) {
   } else if (masterSheet.getLastRow() === 0) {
     masterSheet.appendRow(BILLS_MASTER_HEADERS);
     masterSheet.setFrozenRows(1);
+  } else if (masterSheet.getLastColumn() < 13) {
+    masterSheet.getRange(1, 13).setValue('payment_method');
   }
 
   var paymentsSheet = spreadsheet.getSheetByName('BillPayments');
@@ -141,12 +144,20 @@ function parseBoolCell_(val) {
   return val === true || val === 'true' || val === 'TRUE';
 }
 
+function normalizePaymentMethod_(val) {
+  var clean = String(val || '').trim().toLowerCase();
+  if (clean === 'cash' || clean === 'online') {
+    return clean;
+  }
+  return '';
+}
+
 function readAllBillMasters_(sheet) {
   var lastRow = sheet.getLastRow();
   if (lastRow < 2) {
     return [];
   }
-  var rows = sheet.getRange(2, 1, lastRow - 1, 12).getValues();
+  var rows = sheet.getRange(2, 1, lastRow - 1, 13).getValues();
   var list = [];
   for (var i = 0; i < rows.length; i++) {
     var r = rows[i];
@@ -171,7 +182,8 @@ function readAllBillMasters_(sheet) {
       createdAt: String(r[8] || ''),
       updatedAt: String(r[9] || ''),
       createdBy: String(r[10] || ''),
-      updatedBy: String(r[11] || '')
+      updatedBy: String(r[11] || ''),
+      paymentMethod: normalizePaymentMethod_(r[12])
     });
   }
   return list;
@@ -218,7 +230,8 @@ function sanitizeBillMaster_(m) {
     createdAt: m.createdAt,
     updatedAt: m.updatedAt,
     createdBy: m.createdBy,
-    updatedBy: m.updatedBy
+    updatedBy: m.updatedBy,
+    paymentMethod: m.paymentMethod || ''
   };
 }
 
@@ -275,7 +288,8 @@ function getMonthlyBills(periodRaw) {
       paidAt: payment ? payment.paidAt : '',
       paidBy: payment ? payment.paidBy : '',
       paymentNote: payment ? payment.note : '',
-      paymentId: payment ? payment.id : ''
+      paymentId: payment ? payment.id : '',
+      paymentMethod: m.paymentMethod || ''
     });
   });
 
@@ -351,6 +365,7 @@ function createBillMaster(data, userName) {
     var notes = String(payload.notes || '').trim();
     var isActive = payload.isActive === undefined ? true : Boolean(payload.isActive);
     var sortOrder = parseNonNegativeNumber_(payload.sortOrder);
+    var paymentMethod = normalizePaymentMethod_(payload.paymentMethod);
 
     var ctx = getBillsContext_();
     var id = Utilities.getUuid();
@@ -368,7 +383,8 @@ function createBillMaster(data, userName) {
       now,
       now,
       userName,
-      userName
+      userName,
+      paymentMethod
     ]);
 
     return {
@@ -380,6 +396,7 @@ function createBillMaster(data, userName) {
       notes: notes,
       isActive: isActive,
       sortOrder: sortOrder,
+      paymentMethod: paymentMethod,
       createdAt: now,
       updatedAt: now,
       createdBy: userName,
@@ -440,10 +457,14 @@ function updateBillMaster(id, data, userName) {
       payload.sortOrder !== undefined
         ? parseNonNegativeNumber_(payload.sortOrder)
         : target.sortOrder;
+    var paymentMethod =
+      payload.paymentMethod !== undefined
+        ? normalizePaymentMethod_(payload.paymentMethod)
+        : target.paymentMethod || '';
 
     var now = new Date().toISOString();
     ctx.masterSheet
-      .getRange(target.rowIndex, 2, 1, 11)
+      .getRange(target.rowIndex, 2, 1, 12)
       .setValues([
         [
           escapeSheetText_(name),
@@ -456,7 +477,8 @@ function updateBillMaster(id, data, userName) {
           target.createdAt,
           now,
           target.createdBy,
-          userName
+          userName,
+          paymentMethod
         ]
       ]);
 
@@ -469,6 +491,7 @@ function updateBillMaster(id, data, userName) {
       notes: notes,
       isActive: isActive,
       sortOrder: sortOrder,
+      paymentMethod: paymentMethod,
       createdAt: target.createdAt,
       updatedAt: now,
       createdBy: target.createdBy,
