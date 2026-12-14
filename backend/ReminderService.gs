@@ -184,6 +184,59 @@ function formatIndonesianMonthYear_(period) {
   return (months[idx] || parts[1] || '') + ' ' + (parts[0] || '');
 }
 
+function appendGroupedByPaymentMethodLines_(lines, entries, useActualAmount) {
+  var cashEntries = [];
+  var onlineEntries = [];
+  var otherEntries = [];
+
+  entries.forEach(function (entry) {
+    var item = entry.item ? entry.item : entry;
+    if (item.paymentMethod === 'cash') {
+      cashEntries.push(entry);
+    } else if (item.paymentMethod === 'online') {
+      onlineEntries.push(entry);
+    } else {
+      otherEntries.push(entry);
+    }
+  });
+
+  var groups = [
+    { label: 'Cash (Ambil Tunai)', list: cashEntries },
+    { label: 'Online (Transfer)', list: onlineEntries },
+    { label: 'Lainnya (Belum Ditag)', list: otherEntries }
+  ];
+
+  groups.forEach(function (grp) {
+    if (grp.list.length === 0) {
+      return;
+    }
+    var subTotal = 0;
+    grp.list.forEach(function (entry) {
+      var item = entry.item ? entry.item : entry;
+      var amt = useActualAmount && item.paid ? item.actualAmount : item.estimatedAmount;
+      subTotal += Number(amt) || 0;
+    });
+
+    lines.push('*' + grp.label + '* — Total: *' + formatRupiahServer_(subTotal) + '*');
+    grp.list.forEach(function (entry, idx) {
+      var item = entry.item ? entry.item : entry;
+      var suffix = entry.tag ? ' _(' + entry.tag + ')_' : '';
+      var amt = useActualAmount && item.paid ? item.actualAmount : item.estimatedAmount;
+      lines.push(
+        idx +
+          1 +
+          '. *' +
+          item.name +
+          '* - *' +
+          formatRupiahServer_(amt) +
+          '*' +
+          suffix
+      );
+    });
+    lines.push('');
+  });
+}
+
 function buildMonthlyBroadcastMessage_(period, isTest) {
   var data = getMonthlyBills(period);
   var items = data.items || [];
@@ -197,24 +250,30 @@ function buildMonthlyBroadcastMessage_(period, isTest) {
   );
   lines.push('');
 
+  var cashTotal = 0;
+  var onlineTotal = 0;
+
   if (items.length === 0) {
     lines.push('Belum ada daftar tagihan rutin untuk bulan ini.');
+    lines.push('');
   } else {
-    items.forEach(function (item, idx) {
-      var amt = item.paid ? item.actualAmount : item.estimatedAmount;
-      var line =
-        idx +
-        1 +
-        '. *' +
-        item.name +
-        '* - *' +
-        formatRupiahServer_(amt) +
-        '*';
-      lines.push(line);
+    items.forEach(function (item) {
+      var amt = Number(item.paid ? item.actualAmount : item.estimatedAmount) || 0;
+      if (item.paymentMethod === 'cash') cashTotal += amt;
+      else if (item.paymentMethod === 'online') onlineTotal += amt;
     });
+    appendGroupedByPaymentMethodLines_(lines, items, true);
   }
 
-  lines.push('');
+  if (cashTotal > 0 || onlineTotal > 0) {
+    lines.push(
+      'Cash (Ambil): *' +
+        formatRupiahServer_(cashTotal) +
+        '* | Online (Transfer): *' +
+        formatRupiahServer_(onlineTotal) +
+        '*'
+    );
+  }
   lines.push('Total Tagihan: *' + formatRupiahServer_(data.summary.grandTotal) + '*');
   if (data.summary.income > 0) {
     var remText =
@@ -254,29 +313,28 @@ function buildBillReminderMessage_(cfg, isTest) {
     return !item.paid;
   });
 
-  var overdueList = [];
-  var upcomingList = [];
-  var otherList = [];
+  var alertEntries = [];
+  var unpaidCashTotal = 0;
+  var unpaidOnlineTotal = 0;
 
   unpaidItems.forEach(function (item) {
+    var est = Number(item.estimatedAmount) || 0;
+    if (item.paymentMethod === 'cash') unpaidCashTotal += est;
+    else if (item.paymentMethod === 'online') unpaidOnlineTotal += est;
+
     if (item.dueDay) {
       var effectiveDueDay = Math.min(Number(item.dueDay), lastDayOfMonth);
       var diff = effectiveDueDay - todayDay;
       if (diff < 0 && cfg.includeOverdue) {
-        overdueList.push(item);
+        alertEntries.push({ item: item, tag: 'Lewat tgl ' + item.dueDay });
       } else if (cfg.daysBefore.indexOf(diff) !== -1) {
-        upcomingList.push({ item: item, diff: diff });
-      } else {
-        otherList.push(item);
+        var dueTag = diff === 0 ? 'Hari ini' : 'H-' + diff + ', tgl ' + item.dueDay;
+        alertEntries.push({ item: item, tag: dueTag });
       }
-    } else {
-      otherList.push(item);
     }
   });
 
-  var hasAlertItems = overdueList.length > 0 || upcomingList.length > 0;
-
-  if (!hasAlertItems && !isTest) {
+  if (alertEntries.length === 0 && !isTest) {
     return '';
   }
 
@@ -289,64 +347,39 @@ function buildBillReminderMessage_(cfg, isTest) {
   lines.push('Periode: ' + period + ' (Tgl ' + todayDay + ')');
   lines.push('');
 
-  if (overdueList.length > 0) {
-    lines.push('*Lewat Jatuh Tempo:*');
-    overdueList.forEach(function (item, idx) {
-      lines.push(
-        idx +
-          1 +
-          '. *' +
-          item.name +
-          '* - *' +
-          formatRupiahServer_(item.estimatedAmount) +
-          '*'
-      );
-    });
-    lines.push('');
-  }
-
-  if (upcomingList.length > 0) {
-    lines.push('*Mendekati / Jatuh Tempo:*');
-    upcomingList.forEach(function (entry, idx) {
-      lines.push(
-        idx +
-          1 +
-          '. *' +
-          entry.item.name +
-          '* - *' +
-          formatRupiahServer_(entry.item.estimatedAmount) +
-          '*'
-      );
-    });
-    lines.push('');
-  }
-
-  if (isTest && overdueList.length === 0 && upcomingList.length === 0 && unpaidItems.length > 0) {
-    lines.push('*Daftar Tagihan Belum Lunas:*');
-    unpaidItems.forEach(function (item, idx) {
-      lines.push(
-        idx +
-          1 +
-          '. *' +
-          item.name +
-          '* - *' +
-          formatRupiahServer_(item.estimatedAmount) +
-          '*'
-      );
-    });
-    lines.push('');
+  if (alertEntries.length > 0) {
+    appendGroupedByPaymentMethodLines_(lines, alertEntries, false);
+  } else if (isTest && unpaidItems.length > 0) {
+    appendGroupedByPaymentMethodLines_(lines, unpaidItems, false);
   }
 
   if (unpaidItems.length === 0 && isTest) {
-    lines.push('Semua tagihan bulan ' + period + ' sudah berstatus *Lunas* (' + data.summary.paidCount + '/' + data.summary.totalCount + ').');
+    lines.push(
+      'Semua tagihan bulan ' +
+        period +
+        ' sudah berstatus *Lunas* (' +
+        data.summary.paidCount +
+        '/' +
+        data.summary.totalCount +
+        ').'
+    );
     lines.push('');
   } else {
+    if (unpaidCashTotal > 0 || unpaidOnlineTotal > 0) {
+      lines.push(
+        'Sisa Cash (Ambil): *' +
+          formatRupiahServer_(unpaidCashTotal) +
+          '* | Sisa Online (Transfer): *' +
+          formatRupiahServer_(unpaidOnlineTotal) +
+          '*'
+      );
+    }
     lines.push(
       'Status bulan ini: ' +
         data.summary.paidCount +
         '/' +
         data.summary.totalCount +
-        ' lunas | Sisa: *' +
+        ' lunas | Sisa total: *' +
         formatRupiahServer_(data.summary.unpaidTotal) +
         '*'
     );
