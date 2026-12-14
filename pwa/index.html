@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.12.3">
+  <link rel="stylesheet" href="./css/style.css?v=1.12.4">
 </head>
 <body>
   <!-- Splash Loading Awal (sebelum sesi terverifikasi) -->
@@ -370,6 +370,16 @@
                 <span>Cash: <strong id="bills-cash-total">Rp 0</strong></span>
                 <span>Online: <strong id="bills-online-total">Rp 0</strong></span>
               </div>
+            </div>
+
+            <!-- Filter Metode Pembayaran (Semua / Online / Cash) -->
+            <div id="bills-method-filter-bar" class="bills-method-filter-bar" hidden>
+              <div id="bills-method-filter-chips" class="bills-method-filter-chips" role="group" aria-label="Filter metode pembayaran">
+                <button type="button" class="picker-chip selected" data-method-filter="all">Semua</button>
+                <button type="button" class="picker-chip" data-method-filter="online">Online</button>
+                <button type="button" class="picker-chip" data-method-filter="cash">Cash</button>
+              </div>
+              <div id="bills-filter-total" class="bills-filter-total" aria-live="polite"></div>
             </div>
 
             <!-- State Loading / Error / Empty -->
@@ -1310,14 +1320,14 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.12.3"></script>
-  <script src="./js/api.js?v=1.12.3"></script>
-  <script src="./js/auth.js?v=1.12.3"></script>
-  <script src="./js/files.js?v=1.12.3"></script>
-  <script src="./js/notes.js?v=1.12.3"></script>
-  <script src="./js/bills.js?v=1.12.3"></script>
-  <script src="./js/agenda.js?v=1.12.3"></script>
-  <script src="./js/family.js?v=1.12.3"></script>
-  <script src="./js/app.js?v=1.12.3"></script>
+  <script src="./config.js?v=1.12.4"></script>
+  <script src="./js/api.js?v=1.12.4"></script>
+  <script src="./js/auth.js?v=1.12.4"></script>
+  <script src="./js/files.js?v=1.12.4"></script>
+  <script src="./js/notes.js?v=1.12.4"></script>
+  <script src="./js/bills.js?v=1.12.4"></script>
+  <script src="./js/agenda.js?v=1.12.4"></script>
+  <script src="./js/family.js?v=1.12.4"></script>
+  <script src="./js/app.js?v=1.12.4"></script>
 </body>
 </html>

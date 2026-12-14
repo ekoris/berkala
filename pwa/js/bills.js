@@ -239,6 +239,10 @@
     document.getElementById('bills-empty').hidden = mode !== 'empty';
     document.getElementById('bills-list').hidden = mode !== 'content';
     document.getElementById('bills-summary-card').hidden = hideSummary;
+    const filterBar = document.getElementById('bills-method-filter-bar');
+    if (filterBar) {
+      filterBar.hidden = mode !== 'content';
+    }
 
     if (mode === 'error' && message) {
       document.getElementById('bills-error-msg').textContent = message;
@@ -290,6 +294,45 @@
     return todayDay > Number(item.dueDay);
   }
 
+  function getFilteredItems() {
+    if (state.filter === 'online') {
+      return state.items.filter((it) => it.paymentMethod === 'online');
+    }
+    if (state.filter === 'cash') {
+      return state.items.filter((it) => it.paymentMethod === 'cash');
+    }
+    return state.items;
+  }
+
+  function renderMethodFilterBar() {
+    const chipsWrap = document.getElementById('bills-method-filter-chips');
+    if (chipsWrap) {
+      chipsWrap.querySelectorAll('[data-method-filter]').forEach((btn) => {
+        btn.classList.toggle('selected', btn.getAttribute('data-method-filter') === state.filter);
+      });
+    }
+
+    const totalEl = document.getElementById('bills-filter-total');
+    if (totalEl) {
+      const filtered = getFilteredItems();
+      const total = filtered.reduce(
+        (sum, it) => sum + (Number(it.paid ? it.actualAmount : it.estimatedAmount) || 0),
+        0
+      );
+      const label =
+        state.filter === 'online'
+          ? 'Total Online'
+          : state.filter === 'cash'
+            ? 'Total Cash'
+            : 'Total';
+      totalEl.textContent = '';
+      const prefix = document.createTextNode(label + ' (' + filtered.length + '): ');
+      const strong = document.createElement('strong');
+      strong.textContent = formatRupiah(total);
+      totalEl.append(prefix, strong);
+    }
+  }
+
   function renderBillsList() {
     const list = document.getElementById('bills-list');
     list.innerHTML = '';
@@ -303,7 +346,17 @@
       return;
     }
 
-    const filtered = state.items;
+    renderMethodFilterBar();
+    const filtered = getFilteredItems();
+    if (filtered.length === 0) {
+      const emptyBox = document.createElement('div');
+      emptyBox.className = 'bills-filter-empty';
+      emptyBox.textContent =
+        'Belum ada tagihan ' + (state.filter === 'online' ? 'Online' : 'Cash') + ' di bulan ini.';
+      list.appendChild(emptyBox);
+      showState('content');
+      return;
+    }
 
     const CATEGORY_ORDER = ['Mama', 'Ayah'];
     const groupMap = new Map();
@@ -1118,6 +1171,16 @@
             window.BerKalaApp.showToast('Tagihan "' + target.name + '" dihapus.');
           }
         );
+      });
+    }
+
+    const filterChips = document.getElementById('bills-method-filter-chips');
+    if (filterChips) {
+      filterChips.querySelectorAll('[data-method-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.filter = btn.getAttribute('data-method-filter') || 'all';
+          renderBillsList();
+        });
       });
     }
 

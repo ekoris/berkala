@@ -305,9 +305,13 @@ function buildMonthlyBroadcastMessage_(period, isTest) {
 
   var lines = [];
   lines.push((isTest ? '[TES] ' : '') + 'Daftar Kebutuhan Bulan ' + formatIndonesianMonthName_(period));
-  lines.push('=======');
+  lines.push('=================================');
   lines.push('Uang Masuk        : ' + formatRupiahDot_(income));
-  lines.push('======');
+  lines.push('Uang Keluar       : ' + formatRupiahDot_(expense));
+  lines.push('Sisa              : ' + formatRupiahDot_(sisa));
+  lines.push('Ambil cash        : ' + formatRupiahDot_(ambilCash));
+  lines.push('Transfer Mama     : ' + formatRupiahDot_(transferMama));
+  lines.push('=================================');
 
   lines.push('1. Mama - total ' + formatRupiahDot_(mamaTotal));
   mamaItems.forEach(function (entry) {
@@ -329,11 +333,6 @@ function buildMonthlyBroadcastMessage_(period, isTest) {
     });
   }
 
-  lines.push('=================================');
-  lines.push('Uang Keluar       : ' + formatRupiahDot_(expense));
-  lines.push('Sisa              : ' + formatRupiahDot_(sisa));
-  lines.push('Ambil cash        : ' + formatRupiahDot_(ambilCash));
-  lines.push('Transfer Mama     : ' + formatRupiahDot_(transferMama));
   return lines.join('\n');
 }
 

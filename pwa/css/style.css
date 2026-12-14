@@ -2213,6 +2213,47 @@ textarea {
   flex-wrap: wrap;
 }
 
+.bills-method-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.bills-method-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bills-method-filter-chips .picker-chip {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 0.8rem;
+}
+
+.bills-filter-total {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.bills-filter-total strong {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.bills-filter-empty {
+  padding: 24px 16px;
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .bills-list {
   display: flex;
   flex-direction: column;
