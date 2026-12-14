@@ -165,6 +165,9 @@ function doPost(e) {
       case 'saveFinanceConfig':
         data = saveFinanceConfig(payload);
         break;
+      case 'saveMonthlyIncome':
+        data = saveMonthlyIncome(payload);
+        break;
 
       // Pengingat Tagihan WhatsApp
       case 'getReminderConfig':

@@ -68,6 +68,12 @@ function formatRupiahServer_(num) {
   return 'Rp ' + val.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
+function formatRupiahDot_(num) {
+  var val = Math.round(Number(num) || 0);
+  var prefix = val < 0 ? '-Rp. ' : 'Rp. ';
+  return prefix + Math.abs(val).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
 function isReminderTriggerActive_() {
   try {
     var triggers = ScriptApp.getProjectTriggers();
@@ -184,6 +190,26 @@ function formatIndonesianMonthYear_(period) {
   return (months[idx] || parts[1] || '') + ' ' + (parts[0] || '');
 }
 
+function formatIndonesianMonthName_(period) {
+  var months = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember'
+  ];
+  var parts = String(period || '').split('-');
+  var idx = parseInt(parts[1], 10) - 1;
+  return months[idx] || parts[1] || '';
+}
+
 function appendGroupedByPaymentMethodLines_(lines, entries, useActualAmount) {
   var cashEntries = [];
   var onlineEntries = [];
@@ -240,55 +266,74 @@ function appendGroupedByPaymentMethodLines_(lines, entries, useActualAmount) {
 function buildMonthlyBroadcastMessage_(period, isTest) {
   var data = getMonthlyBills(period);
   var items = data.items || [];
+  var mamaItems = [];
+  var ayahItems = [];
+  var otherItems = [];
+
+  var mamaTotal = 0;
+  var ayahTotal = 0;
+  var otherTotal = 0;
+  var mamaCash = 0;
+  var mamaOnline = 0;
+  var ayahCash = 0;
+
+  items.forEach(function (item) {
+    var amt = Number(item.paid ? item.actualAmount : item.estimatedAmount) || 0;
+    var cat = String(item.category || '').trim().toLowerCase();
+    var method = String(item.paymentMethod || '').trim().toLowerCase();
+
+    if (cat === 'mama') {
+      mamaItems.push({ item: item, amt: amt, method: method });
+      mamaTotal += amt;
+      if (method === 'cash') mamaCash += amt;
+      else if (method === 'online') mamaOnline += amt;
+    } else if (cat === 'ayah') {
+      ayahItems.push({ item: item, amt: amt, method: method });
+      ayahTotal += amt;
+      if (method === 'cash') ayahCash += amt;
+    } else {
+      otherItems.push({ item: item, amt: amt, method: method });
+      otherTotal += amt;
+    }
+  });
+
+  var income = Number(data.summary.income) || 0;
+  var expense = Number(data.summary.grandTotal) || 0;
+  var sisa = income - expense;
+  var ambilCash = mamaCash + ayahCash;
+  var transferMama = sisa + mamaOnline;
+
   var lines = [];
+  lines.push((isTest ? '[TES] ' : '') + 'Daftar Kebutuhan Bulan ' + formatIndonesianMonthName_(period));
+  lines.push('=======');
+  lines.push('Uang Masuk        : ' + formatRupiahDot_(income));
+  lines.push('======');
 
-  lines.push(
-    (isTest ? '*[TES] ' : '*') +
-      'Daftar Tagihan Bulan ' +
-      formatIndonesianMonthYear_(period) +
-      '*'
-  );
-  lines.push('');
+  lines.push('1. Mama - total ' + formatRupiahDot_(mamaTotal));
+  mamaItems.forEach(function (entry) {
+    var suffix = entry.method ? ' (' + entry.method + ')' : '';
+    lines.push('- ' + entry.item.name + ' - ' + formatRupiahDot_(entry.amt) + suffix);
+  });
 
-  var cashTotal = 0;
-  var onlineTotal = 0;
+  lines.push('2. Ayah - total ' + formatRupiahDot_(ayahTotal));
+  ayahItems.forEach(function (entry) {
+    var suffix = entry.method ? ' (' + entry.method + ')' : '';
+    lines.push('- ' + entry.item.name + ' - ' + formatRupiahDot_(entry.amt) + suffix);
+  });
 
-  if (items.length === 0) {
-    lines.push('Belum ada daftar tagihan rutin untuk bulan ini.');
-    lines.push('');
-  } else {
-    items.forEach(function (item) {
-      var amt = Number(item.paid ? item.actualAmount : item.estimatedAmount) || 0;
-      if (item.paymentMethod === 'cash') cashTotal += amt;
-      else if (item.paymentMethod === 'online') onlineTotal += amt;
+  if (otherItems.length > 0) {
+    lines.push('3. Lainnya - total ' + formatRupiahDot_(otherTotal));
+    otherItems.forEach(function (entry) {
+      var suffix = entry.method ? ' (' + entry.method + ')' : '';
+      lines.push('- ' + entry.item.name + ' - ' + formatRupiahDot_(entry.amt) + suffix);
     });
-    appendGroupedByPaymentMethodLines_(lines, items, true);
   }
 
-  if (cashTotal > 0 || onlineTotal > 0) {
-    lines.push(
-      'Cash (Ambil): *' +
-        formatRupiahServer_(cashTotal) +
-        '* | Online (Transfer): *' +
-        formatRupiahServer_(onlineTotal) +
-        '*'
-    );
-  }
-  lines.push('Total Tagihan: *' + formatRupiahServer_(data.summary.grandTotal) + '*');
-  if (data.summary.income > 0) {
-    var remText =
-      data.summary.remaining < 0
-        ? '-' + formatRupiahServer_(Math.abs(data.summary.remaining))
-        : formatRupiahServer_(data.summary.remaining);
-    lines.push(
-      'Uang Masuk: ' +
-        formatRupiahServer_(data.summary.income) +
-        ' | Sisa: *' +
-        remText +
-        '*'
-    );
-  }
-  lines.push('Cek & centang di: https://ekoris.github.io/berkala/#/tagihan');
+  lines.push('=================================');
+  lines.push('Uang Keluar       : ' + formatRupiahDot_(expense));
+  lines.push('Sisa              : ' + formatRupiahDot_(sisa));
+  lines.push('Ambil cash        : ' + formatRupiahDot_(ambilCash));
+  lines.push('Transfer Mama     : ' + formatRupiahDot_(transferMama));
   return lines.join('\n');
 }
 

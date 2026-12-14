@@ -16,14 +16,64 @@ var BILLS_MASTER_HEADERS = [
   'updated_at',
   'created_by',
   'updated_by',
-  'payment_method'
+  'payment_method',
+  'target_period'
 ];
 
 var DEFAULT_INCOME_PROP_KEY = 'DEFAULT_MONTHLY_INCOME';
+var MONTHLY_INCOME_MAP_KEY = 'MONTHLY_INCOME_MAP';
 
 function getDefaultMonthlyIncome_() {
   var raw = PropertiesService.getScriptProperties().getProperty(DEFAULT_INCOME_PROP_KEY);
   return parseNonNegativeNumber_(raw);
+}
+
+function readMonthlyIncomeMap_() {
+  var raw = PropertiesService.getScriptProperties().getProperty(MONTHLY_INCOME_MAP_KEY);
+  if (!raw) {
+    return {};
+  }
+  try {
+    var parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (err) {
+    return {};
+  }
+}
+
+function getMonthlyIncome_(period) {
+  var map = readMonthlyIncomeMap_();
+  if (Object.prototype.hasOwnProperty.call(map, period)) {
+    return parseNonNegativeNumber_(map[period]);
+  }
+  return getDefaultMonthlyIncome_();
+}
+
+function saveMonthlyIncome(payload) {
+  ensureInitialized_();
+  var p = payload || {};
+  var period = normalizePeriod_(p.period);
+  var amount = parseNonNegativeNumber_(p.amount);
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) {
+    throw new Error('Server sedang sibuk. Silakan coba lagi.');
+  }
+
+  try {
+    var map = readMonthlyIncomeMap_();
+    map[period] = amount;
+    PropertiesService.getScriptProperties().setProperty(
+      MONTHLY_INCOME_MAP_KEY,
+      JSON.stringify(map)
+    );
+    return {
+      period: period,
+      income: amount
+    };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function getFinanceConfig() {
@@ -73,6 +123,9 @@ function ensureBillsSheets_(spreadsheet) {
     masterSheet.setFrozenRows(1);
   } else if (masterSheet.getLastColumn() < 13) {
     masterSheet.getRange(1, 13).setValue('payment_method');
+    masterSheet.getRange(1, 14).setValue('target_period');
+  } else if (masterSheet.getLastColumn() < 14) {
+    masterSheet.getRange(1, 14).setValue('target_period');
   }
 
   var paymentsSheet = spreadsheet.getSheetByName('BillPayments');
@@ -152,12 +205,28 @@ function normalizePaymentMethod_(val) {
   return '';
 }
 
+function normalizeBillTag_(val) {
+  var clean = String(val || '').trim().toLowerCase();
+  if (clean === 'ayah') {
+    return 'Ayah';
+  }
+  return 'Mama';
+}
+
+function normalizeTargetPeriod_(val) {
+  var raw = String(val || '').trim();
+  if (!raw) {
+    return '';
+  }
+  return normalizePeriod_(raw);
+}
+
 function readAllBillMasters_(sheet) {
   var lastRow = sheet.getLastRow();
   if (lastRow < 2) {
     return [];
   }
-  var rows = sheet.getRange(2, 1, lastRow - 1, 13).getValues();
+  var rows = sheet.getRange(2, 1, lastRow - 1, 14).getValues();
   var list = [];
   for (var i = 0; i < rows.length; i++) {
     var r = rows[i];
@@ -173,7 +242,7 @@ function readAllBillMasters_(sheet) {
       rowIndex: i + 2,
       id: String(r[0]),
       name: String(r[1] || ''),
-      category: String(r[2] || 'Utilitas'),
+      category: String(r[2] || 'Mama'),
       estimatedAmount: parseNonNegativeNumber_(r[3]),
       dueDay: dueDay,
       notes: String(r[5] || ''),
@@ -183,7 +252,8 @@ function readAllBillMasters_(sheet) {
       updatedAt: String(r[9] || ''),
       createdBy: String(r[10] || ''),
       updatedBy: String(r[11] || ''),
-      paymentMethod: normalizePaymentMethod_(r[12])
+      paymentMethod: normalizePaymentMethod_(r[12]),
+      targetPeriod: formatPeriodCell_(r[13])
     });
   }
   return list;
@@ -231,7 +301,8 @@ function sanitizeBillMaster_(m) {
     updatedAt: m.updatedAt,
     createdBy: m.createdBy,
     updatedBy: m.updatedBy,
-    paymentMethod: m.paymentMethod || ''
+    paymentMethod: m.paymentMethod || '',
+    targetPeriod: m.targetPeriod || ''
   };
 }
 
@@ -266,6 +337,10 @@ function getMonthlyBills(periodRaw) {
 
   var items = [];
   rawMasters.forEach(function (m) {
+    if (m.targetPeriod && m.targetPeriod !== period) {
+      return;
+    }
+
     var payment = paymentByBillId[m.id] || null;
     var isPaid = Boolean(payment && payment.paid);
 
@@ -289,7 +364,8 @@ function getMonthlyBills(periodRaw) {
       paidBy: payment ? payment.paidBy : '',
       paymentNote: payment ? payment.note : '',
       paymentId: payment ? payment.id : '',
-      paymentMethod: m.paymentMethod || ''
+      paymentMethod: m.paymentMethod || '',
+      targetPeriod: m.targetPeriod || ''
     });
   });
 
@@ -311,7 +387,7 @@ function getMonthlyBills(periodRaw) {
   });
 
   var totalCount = items.length;
-  var defaultIncome = getDefaultMonthlyIncome_();
+  var defaultIncome = getMonthlyIncome_(period);
   var expense = paidTotal + unpaidTotal;
   var summary = {
     totalCount: totalCount,
@@ -326,7 +402,11 @@ function getMonthlyBills(periodRaw) {
     remaining: defaultIncome - expense
   };
 
-  var masters = rawMasters.map(sanitizeBillMaster_);
+  var masters = rawMasters
+    .filter(function (m) {
+      return !m.targetPeriod;
+    })
+    .map(sanitizeBillMaster_);
   masters.sort(function (a, b) {
     if (a.isActive !== b.isActive) {
       return a.isActive ? -1 : 1;
@@ -359,13 +439,15 @@ function createBillMaster(data, userName) {
       throw new Error('Nama tagihan wajib diisi.');
     }
 
-    var category = String(payload.category || '').trim() || 'Utilitas';
+    var category = normalizeBillTag_(payload.category);
     var estimatedAmount = parseNonNegativeNumber_(payload.estimatedAmount);
     var dueDay = parseDueDay_(payload.dueDay);
     var notes = String(payload.notes || '').trim();
     var isActive = payload.isActive === undefined ? true : Boolean(payload.isActive);
     var sortOrder = parseNonNegativeNumber_(payload.sortOrder);
     var paymentMethod = normalizePaymentMethod_(payload.paymentMethod);
+    var targetPeriod = normalizeTargetPeriod_(payload.targetPeriod);
+    var targetPeriodCell = targetPeriod ? "'" + targetPeriod : '';
 
     var ctx = getBillsContext_();
     var id = Utilities.getUuid();
@@ -384,7 +466,8 @@ function createBillMaster(data, userName) {
       now,
       userName,
       userName,
-      paymentMethod
+      paymentMethod,
+      targetPeriodCell
     ]);
 
     return {
@@ -397,6 +480,7 @@ function createBillMaster(data, userName) {
       isActive: isActive,
       sortOrder: sortOrder,
       paymentMethod: paymentMethod,
+      targetPeriod: targetPeriod,
       createdAt: now,
       updatedAt: now,
       createdBy: userName,
@@ -442,7 +526,7 @@ function updateBillMaster(id, data, userName) {
 
     var category =
       payload.category !== undefined
-        ? String(payload.category).trim() || 'Utilitas'
+        ? normalizeBillTag_(payload.category)
         : target.category;
     var estimatedAmount =
       payload.estimatedAmount !== undefined
@@ -461,10 +545,15 @@ function updateBillMaster(id, data, userName) {
       payload.paymentMethod !== undefined
         ? normalizePaymentMethod_(payload.paymentMethod)
         : target.paymentMethod || '';
+    var targetPeriod =
+      payload.targetPeriod !== undefined
+        ? normalizeTargetPeriod_(payload.targetPeriod)
+        : target.targetPeriod || '';
+    var targetPeriodCell = targetPeriod ? "'" + targetPeriod : '';
 
     var now = new Date().toISOString();
     ctx.masterSheet
-      .getRange(target.rowIndex, 2, 1, 12)
+      .getRange(target.rowIndex, 2, 1, 13)
       .setValues([
         [
           escapeSheetText_(name),
@@ -478,7 +567,8 @@ function updateBillMaster(id, data, userName) {
           now,
           target.createdBy,
           userName,
-          paymentMethod
+          paymentMethod,
+          targetPeriodCell
         ]
       ]);
 
@@ -492,6 +582,7 @@ function updateBillMaster(id, data, userName) {
       isActive: isActive,
       sortOrder: sortOrder,
       paymentMethod: paymentMethod,
+      targetPeriod: targetPeriod,
       createdAt: target.createdAt,
       updatedAt: now,
       createdBy: target.createdBy,

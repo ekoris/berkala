@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.12.2">
+  <link rel="stylesheet" href="./css/style.css?v=1.12.3">
 </head>
 <body>
   <!-- Splash Loading Awal (sebelum sesi terverifikasi) -->
@@ -337,9 +337,6 @@
                   </svg>
                 </button>
               </div>
-              <div class="toolbar-actions">
-                <button id="btn-new-bill-master" type="button" class="btn btn-primary">+ Tagihan</button>
-              </div>
             </div>
 
             <!-- Ringkasan Bulan Ini -->
@@ -391,17 +388,30 @@
 
             <div id="bills-list" class="bills-list" hidden></div>
 
-            <button id="btn-manage-bills-master" type="button" class="btn btn-secondary bills-fab" aria-label="Kelola Master Tagihan">
-              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <line x1="8" y1="6" x2="21" y2="6"/>
-                <line x1="8" y1="12" x2="21" y2="12"/>
-                <line x1="8" y1="18" x2="21" y2="18"/>
-                <line x1="3" y1="6" x2="3.01" y2="6"/>
-                <line x1="3" y1="12" x2="3.01" y2="12"/>
-                <line x1="3" y1="18" x2="3.01" y2="18"/>
-              </svg>
-              <span>Master Tagihan</span>
-            </button>
+            <div id="bills-fab-backdrop" class="bills-fab-backdrop" hidden></div>
+            <div id="bills-fab-wrap" class="bills-fab-wrap">
+              <div id="bills-fab-menu" class="bills-fab-menu" role="menu" aria-label="Menu tagihan" hidden>
+                <button id="btn-fab-manage-master" type="button" class="bills-fab-item" role="menuitem">
+                  <span class="bills-fab-item-num">1.</span>
+                  <span>Master Tagihan</span>
+                </button>
+                <button id="btn-fab-add-monthly" type="button" class="bills-fab-item" role="menuitem">
+                  <span class="bills-fab-item-num">2.</span>
+                  <span>Tagihan Bulan Ini</span>
+                </button>
+                <button id="btn-fab-monthly-income" type="button" class="bills-fab-item" role="menuitem">
+                  <span class="bills-fab-item-num">3.</span>
+                  <span>Uang Masuk</span>
+                </button>
+              </div>
+              <button id="btn-bills-fab" type="button" class="btn btn-primary bills-fab" aria-label="Menu Tagihan" aria-haspopup="true" aria-expanded="false">
+                <svg class="icon-svg bills-fab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                  <line x1="12" y1="5" x2="12" y2="19"/>
+                  <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                <span>Tagihan</span>
+              </button>
+            </div>
           </div>
 
           <!-- Sub-halaman Inline: Kelola Master Tagihan -->
@@ -1036,10 +1046,12 @@
         </div>
         <div class="field-row-2">
           <div class="field">
-            <label for="bill-master-category">Kategori</label>
-            <input id="bill-master-category" type="text" list="bill-category-suggestions" required placeholder="Pilih atau ketik kategori">
-            <datalist id="bill-category-suggestions"></datalist>
-            <div id="bill-category-chips" class="bill-category-chips" aria-label="Pilihan cepat kategori"></div>
+            <span class="field-label">Tagging</span>
+            <input id="bill-master-category" type="hidden" value="Mama">
+            <div id="bill-category-chips" class="bill-tag-chips" role="group" aria-label="Pilih tagging">
+              <button type="button" class="picker-chip" data-bill-tag="Mama">Mama</button>
+              <button type="button" class="picker-chip" data-bill-tag="Ayah">Ayah</button>
+            </div>
           </div>
           <div class="field">
             <label for="bill-master-due-day">Tgl Jatuh Tempo / Pengingat</label>
@@ -1100,8 +1112,31 @@
           <input id="bill-pay-note" type="text" placeholder="Contoh: Bayar via m-BCA / sudah termasuk admin">
         </div>
         <div class="modal-footer">
+          <button id="btn-delete-onetime-bill" type="button" class="btn btn-danger" hidden>Hapus</button>
           <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
           <button id="btn-submit-bill-payment" type="submit" class="btn btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Modal: Input Uang Masuk Bulanan -->
+    <div id="modal-bill-income" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-bill-income-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-bill-income-title" class="modal-title">Uang Masuk</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <form id="form-bill-income" class="modal-body stack-form">
+        <p id="bill-income-subtitle" class="muted-note"></p>
+        <div class="field">
+          <label for="bill-income-amount">Nominal Uang Masuk (Rp)</label>
+          <div class="money-input-wrap">
+            <span class="money-prefix">Rp</span>
+            <input id="bill-income-amount" type="text" inputmode="numeric" autocomplete="off" data-money-input placeholder="Contoh: 8.300.000" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+          <button id="btn-submit-bill-income" type="submit" class="btn btn-primary">Simpan</button>
         </div>
       </form>
     </div>
@@ -1275,14 +1310,14 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.12.2"></script>
-  <script src="./js/api.js?v=1.12.2"></script>
-  <script src="./js/auth.js?v=1.12.2"></script>
-  <script src="./js/files.js?v=1.12.2"></script>
-  <script src="./js/notes.js?v=1.12.2"></script>
-  <script src="./js/bills.js?v=1.12.2"></script>
-  <script src="./js/agenda.js?v=1.12.2"></script>
-  <script src="./js/family.js?v=1.12.2"></script>
-  <script src="./js/app.js?v=1.12.2"></script>
+  <script src="./config.js?v=1.12.3"></script>
+  <script src="./js/api.js?v=1.12.3"></script>
+  <script src="./js/auth.js?v=1.12.3"></script>
+  <script src="./js/files.js?v=1.12.3"></script>
+  <script src="./js/notes.js?v=1.12.3"></script>
+  <script src="./js/bills.js?v=1.12.3"></script>
+  <script src="./js/agenda.js?v=1.12.3"></script>
+  <script src="./js/family.js?v=1.12.3"></script>
+  <script src="./js/app.js?v=1.12.3"></script>
 </body>
 </html>

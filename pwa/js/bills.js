@@ -79,7 +79,8 @@
     filter: 'all',
     editingMaster: null,
     editingPaymentItem: null,
-    returnToManageAfterMasterEdit: false
+    returnToManageAfterMasterEdit: false,
+    modalTargetPeriod: ''
   };
 
   function recomputeSummary() {
@@ -138,21 +139,28 @@
   function applyMasterToLocalState(saved) {
     if (!saved || !saved.id) return;
 
-    const masterIdx = state.masters.findIndex((m) => m.id === saved.id);
-    if (masterIdx !== -1) {
-      state.masters[masterIdx] = saved;
-    } else {
-      state.masters.push(saved);
-    }
-    state.masters.sort((a, b) => {
-      if (a.isActive !== b.isActive) {
-        return a.isActive ? -1 : 1;
+    if (!saved.targetPeriod) {
+      const masterIdx = state.masters.findIndex((m) => m.id === saved.id);
+      if (masterIdx !== -1) {
+        state.masters[masterIdx] = saved;
+      } else {
+        state.masters.push(saved);
       }
-      return sortByDueDayAndName(a, b);
-    });
+      state.masters.sort((a, b) => {
+        if (a.isActive !== b.isActive) {
+          return a.isActive ? -1 : 1;
+        }
+        return sortByDueDayAndName(a, b);
+      });
+    }
 
+    const matchesCurrentPeriod = !saved.targetPeriod || saved.targetPeriod === state.period;
     const itemIdx = state.items.findIndex((it) => it.id === saved.id);
-    if (itemIdx !== -1) {
+    if (!matchesCurrentPeriod) {
+      if (itemIdx !== -1) {
+        state.items.splice(itemIdx, 1);
+      }
+    } else if (itemIdx !== -1) {
       const existingItem = state.items[itemIdx];
       if (!saved.isActive && !existingItem.paid) {
         state.items.splice(itemIdx, 1);
@@ -165,6 +173,7 @@
         existingItem.isActive = Boolean(saved.isActive);
         existingItem.sortOrder = Number(saved.sortOrder) || 0;
         existingItem.paymentMethod = saved.paymentMethod || '';
+        existingItem.targetPeriod = saved.targetPeriod || '';
         if (!existingItem.paid) {
           existingItem.actualAmount = Number(saved.estimatedAmount) || 0;
         }
@@ -185,7 +194,8 @@
         paidBy: '',
         paymentNote: '',
         paymentId: '',
-        paymentMethod: saved.paymentMethod || ''
+        paymentMethod: saved.paymentMethod || '',
+        targetPeriod: saved.targetPeriod || ''
       });
     }
 
@@ -295,17 +305,10 @@
 
     const filtered = state.items;
 
-    const CATEGORY_ORDER = [
-      'Utilitas',
-      'Rumah',
-      'Pendidikan',
-      'Cicilan',
-      'Langganan',
-      'Lainnya'
-    ];
+    const CATEGORY_ORDER = ['Mama', 'Ayah'];
     const groupMap = new Map();
     filtered.forEach((item) => {
-      const cat = String(item.category || '').trim() || 'Lainnya';
+      const cat = String(item.category || '').trim() || 'Mama';
       if (!groupMap.has(cat)) {
         groupMap.set(cat, []);
       }
@@ -393,6 +396,13 @@
           methodEl.className = 'bill-method-tag is-' + item.paymentMethod;
           methodEl.textContent = item.paymentMethod === 'cash' ? 'Cash' : 'Online';
           titleRow.appendChild(methodEl);
+        }
+
+        if (item.targetPeriod) {
+          const oneTimeEl = document.createElement('span');
+          oneTimeEl.className = 'bill-onetime-badge';
+          oneTimeEl.textContent = 'Bulan ini';
+          titleRow.appendChild(oneTimeEl);
         }
 
         if (!item.isActive) {
@@ -624,6 +634,11 @@
     );
     document.getElementById('bill-pay-note').value = item.paymentNote || '';
 
+    const deleteOneTimeBtn = document.getElementById('btn-delete-onetime-bill');
+    if (deleteOneTimeBtn) {
+      deleteOneTimeBtn.hidden = !item.targetPeriod;
+    }
+
     window.BerKalaApp.openModal('modal-bill-payment');
     document.getElementById('bill-pay-amount').focus();
   }
@@ -699,55 +714,14 @@
   }
 
   /* ---- Modal: Tambah / Edit Master Tagihan ---- */
-  const DEFAULT_CATEGORIES = [
-    'Utilitas',
-    'Rumah',
-    'Pendidikan',
-    'Cicilan',
-    'Langganan',
-    'Lainnya'
-  ];
-
-  function getAvailableCategories() {
-    const seen = new Set(DEFAULT_CATEGORIES);
-    const list = DEFAULT_CATEGORIES.slice();
-    state.masters.forEach((m) => {
-      const cat = String(m.category || '').trim();
-      if (cat && !seen.has(cat)) {
-        seen.add(cat);
-        list.push(cat);
-      }
-    });
-    return list;
-  }
-
-  function renderCategorySuggestions(activeValue) {
-    const datalist = document.getElementById('bill-category-suggestions');
-    const chipsWrap = document.getElementById('bill-category-chips');
-    const input = document.getElementById('bill-master-category');
-    if (!datalist || !chipsWrap || !input) return;
-
-    const current = String(activeValue !== undefined ? activeValue : input.value || '').trim();
-    const cats = getAvailableCategories();
-
-    datalist.innerHTML = '';
-    chipsWrap.innerHTML = '';
-
-    cats.forEach((cat) => {
-      const opt = document.createElement('option');
-      opt.value = cat;
-      datalist.appendChild(opt);
-
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className =
-        cat.toLowerCase() === current.toLowerCase() ? 'picker-chip selected' : 'picker-chip';
-      chip.textContent = cat;
-      chip.addEventListener('click', () => {
-        input.value = cat;
-        renderCategorySuggestions(cat);
-      });
-      chipsWrap.appendChild(chip);
+  function setBillTagChip(tag) {
+    const clean = String(tag || '').trim().toLowerCase() === 'ayah' ? 'Ayah' : 'Mama';
+    const hiddenInput = document.getElementById('bill-master-category');
+    if (hiddenInput) hiddenInput.value = clean;
+    const wrap = document.getElementById('bill-category-chips');
+    if (!wrap) return;
+    wrap.querySelectorAll('[data-bill-tag]').forEach((btn) => {
+      btn.classList.toggle('selected', btn.getAttribute('data-bill-tag') === clean);
     });
   }
 
@@ -762,17 +736,22 @@
     });
   }
 
-  function openBillMasterModal(master, fromManagePanel) {
+  function openBillMasterModal(master, fromManagePanel, targetPeriod) {
     state.editingMaster = master || null;
     state.returnToManageAfterMasterEdit = Boolean(fromManagePanel);
+    const resolvedTargetPeriod = targetPeriod || (master ? master.targetPeriod || '' : '');
+    state.modalTargetPeriod = resolvedTargetPeriod;
 
+    const isOneTime = Boolean(resolvedTargetPeriod);
     document.getElementById('modal-bill-master-title').textContent = master
-      ? 'Ubah Master Tagihan'
-      : 'Tambah Master Tagihan';
+      ? isOneTime
+        ? 'Ubah Tagihan Bulan Ini'
+        : 'Ubah Master Tagihan'
+      : isOneTime
+        ? 'Tambah Tagihan Bulan Ini (' + formatPeriodLabel(resolvedTargetPeriod) + ')'
+        : 'Tambah Master Tagihan';
     document.getElementById('bill-master-name').value = master ? master.name : '';
-    const catValue = master ? master.category || 'Utilitas' : 'Utilitas';
-    document.getElementById('bill-master-category').value = catValue;
-    renderCategorySuggestions(catValue);
+    setBillTagChip(master ? master.category : 'Mama');
     setPaymentMethodChip(master ? master.paymentMethod || '' : '');
     window.BerKalaApp.setMoneyInputValue(
       'bill-master-amount',
@@ -784,7 +763,7 @@
     document.getElementById('bill-master-notes').value = master ? master.notes || '' : '';
 
     const activeWrap = document.getElementById('bill-master-active-wrap');
-    activeWrap.hidden = !master;
+    activeWrap.hidden = !master || isOneTime;
     document.getElementById('bill-master-active').checked = master
       ? Boolean(master.isActive)
       : true;
@@ -796,12 +775,13 @@
   async function submitBillMaster(e) {
     e.preventDefault();
     const name = document.getElementById('bill-master-name').value.trim();
-    const category = document.getElementById('bill-master-category').value.trim() || 'Lainnya';
+    const category = document.getElementById('bill-master-category').value.trim() || 'Mama';
     const estimatedAmount = window.BerKalaApp.parseMoneyInput('bill-master-amount');
     const dueDayRaw = document.getElementById('bill-master-due-day').value.trim();
     const notes = document.getElementById('bill-master-notes').value.trim();
     const paymentMethod = (document.getElementById('bill-master-method').value || '').trim();
     const isActive = document.getElementById('bill-master-active').checked;
+    const targetPeriod = state.modalTargetPeriod || '';
 
     if (!name) {
       window.BerKalaApp.showToast('Nama tagihan wajib diisi.', true);
@@ -834,7 +814,8 @@
         estimatedAmount: estimatedAmount,
         dueDay: dueDay,
         notes: notes,
-        paymentMethod: paymentMethod
+        paymentMethod: paymentMethod,
+        targetPeriod: targetPeriod
       };
 
       let saved;
@@ -842,14 +823,19 @@
         payload.id = state.editingMaster.id;
         payload.isActive = isActive;
         saved = await window.BerKalaApi.callApi('updateBillMaster', payload);
-        window.BerKalaApp.showToast('Master tagihan diperbarui.');
+        window.BerKalaApp.showToast(
+          targetPeriod ? 'Tagihan bulan ini diperbarui.' : 'Master tagihan diperbarui.'
+        );
       } else {
         saved = await window.BerKalaApi.callApi('createBillMaster', payload);
-        window.BerKalaApp.showToast('Master tagihan baru ditambahkan.');
+        window.BerKalaApp.showToast(
+          targetPeriod ? 'Tagihan bulan ini ditambahkan.' : 'Master tagihan baru ditambahkan.'
+        );
       }
 
       const reopenManage = state.returnToManageAfterMasterEdit;
       state.returnToManageAfterMasterEdit = false;
+      state.modalTargetPeriod = '';
       if (saved && saved.id) {
         applyMasterToLocalState(saved);
       }
@@ -858,7 +844,7 @@
       }
       window.BerKalaApp.closeModal(true);
     } catch (err) {
-      window.BerKalaApp.showToast(err.message || 'Gagal menyimpan master tagihan.', true);
+      window.BerKalaApp.showToast(err.message || 'Gagal menyimpan tagihan.', true);
     } finally {
       window.BerKalaApp.setModalBusy(false);
       window.BerKalaApp.setButtonLoading(btn, false);
@@ -973,6 +959,7 @@
   }
 
   function showManageMastersPanel(show) {
+    toggleBillsFabMenu(false);
     const monthlyPanel = document.getElementById('bills-monthly-panel');
     const managePanel = document.getElementById('bills-manage-panel');
     if (monthlyPanel && managePanel) {
@@ -981,6 +968,58 @@
     }
     if (show) {
       renderManageMastersList();
+    }
+  }
+
+  function toggleBillsFabMenu(forceOpen) {
+    const menu = document.getElementById('bills-fab-menu');
+    const backdrop = document.getElementById('bills-fab-backdrop');
+    const fabBtn = document.getElementById('btn-bills-fab');
+    if (!menu || !fabBtn) return;
+
+    const isOpen = forceOpen !== undefined ? Boolean(forceOpen) : menu.hidden;
+    menu.hidden = !isOpen;
+    if (backdrop) backdrop.hidden = !isOpen;
+    fabBtn.classList.toggle('is-open', isOpen);
+    fabBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  }
+
+  function openMonthlyIncomeModal() {
+    document.getElementById('bill-income-subtitle').textContent =
+      'Periode ' + formatPeriodLabel(state.period);
+    window.BerKalaApp.setMoneyInputValue('bill-income-amount', state.defaultIncome || 0, true);
+    window.BerKalaApp.openModal('modal-bill-income');
+    document.getElementById('bill-income-amount').focus();
+  }
+
+  async function submitMonthlyIncome(e) {
+    e.preventDefault();
+    const amount = window.BerKalaApp.parseMoneyInput('bill-income-amount');
+    if (isNaN(amount) || amount < 0) {
+      window.BerKalaApp.showToast('Nominal uang masuk tidak valid.', true);
+      return;
+    }
+
+    const btn = document.getElementById('btn-submit-bill-income');
+    window.BerKalaApp.setModalBusy(true);
+    window.BerKalaApp.setButtonLoading(btn, true, 'Menyimpan...');
+
+    try {
+      const res = await window.BerKalaApi.callApi('saveMonthlyIncome', {
+        period: state.period,
+        amount: amount
+      });
+      state.defaultIncome = Number(res.income) || 0;
+      recomputeSummary();
+      saveCache();
+      renderSummary();
+      window.BerKalaApp.closeModal(true);
+      window.BerKalaApp.showToast('Uang masuk bulan ' + formatPeriodLabel(state.period) + ' disimpan.');
+    } catch (err) {
+      window.BerKalaApp.showToast(err.message || 'Gagal menyimpan uang masuk.', true);
+    } finally {
+      window.BerKalaApp.setModalBusy(false);
+      window.BerKalaApp.setButtonLoading(btn, false);
     }
   }
 
@@ -1000,24 +1039,59 @@
     document.getElementById('btn-bills-retry').addEventListener('click', loadBills);
 
     document
-      .getElementById('btn-new-bill-master')
-      .addEventListener('click', () => openBillMasterModal(null, false));
-    document
       .getElementById('btn-empty-bill-master')
-      .addEventListener('click', () => openBillMasterModal(null, false));
-    document
-      .getElementById('btn-manage-bills-master')
-      .addEventListener('click', () => showManageMastersPanel(true));
+      .addEventListener('click', () => openBillMasterModal(null, false, ''));
     document
       .getElementById('btn-bills-manage-back')
       .addEventListener('click', () => showManageMastersPanel(false));
     document
       .getElementById('btn-manage-add-bill')
-      .addEventListener('click', () => openBillMasterModal(null, true));
+      .addEventListener('click', () => openBillMasterModal(null, true, ''));
 
-    document.getElementById('bill-master-category').addEventListener('input', (e) => {
-      renderCategorySuggestions(e.target.value);
+    const fabBtn = document.getElementById('btn-bills-fab');
+    if (fabBtn) {
+      fabBtn.addEventListener('click', () => toggleBillsFabMenu());
+    }
+    const fabBackdrop = document.getElementById('bills-fab-backdrop');
+    if (fabBackdrop) {
+      fabBackdrop.addEventListener('click', () => toggleBillsFabMenu(false));
+    }
+    const fabManageMaster = document.getElementById('btn-fab-manage-master');
+    if (fabManageMaster) {
+      fabManageMaster.addEventListener('click', () => {
+        toggleBillsFabMenu(false);
+        showManageMastersPanel(true);
+      });
+    }
+    const fabAddMonthly = document.getElementById('btn-fab-add-monthly');
+    if (fabAddMonthly) {
+      fabAddMonthly.addEventListener('click', () => {
+        toggleBillsFabMenu(false);
+        openBillMasterModal(null, false, state.period);
+      });
+    }
+    const fabMonthlyIncome = document.getElementById('btn-fab-monthly-income');
+    if (fabMonthlyIncome) {
+      fabMonthlyIncome.addEventListener('click', () => {
+        toggleBillsFabMenu(false);
+        openMonthlyIncomeModal();
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        toggleBillsFabMenu(false);
+      }
     });
+
+    const tagChips = document.getElementById('bill-category-chips');
+    if (tagChips) {
+      tagChips.querySelectorAll('[data-bill-tag]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setBillTagChip(btn.getAttribute('data-bill-tag'));
+        });
+      });
+    }
 
     const methodChips = document.getElementById('bill-method-chips');
     if (methodChips) {
@@ -1030,8 +1104,26 @@
       });
     }
 
+    const deleteOneTimeBtn = document.getElementById('btn-delete-onetime-bill');
+    if (deleteOneTimeBtn) {
+      deleteOneTimeBtn.addEventListener('click', () => {
+        const target = state.editingPaymentItem;
+        if (!target || !target.targetPeriod) return;
+        window.BerKalaApp.closeModal(true);
+        window.BerKalaApp.openConfirm(
+          'Hapus tagihan bulan ini "' + target.name + '" secara permanen?',
+          async () => {
+            await window.BerKalaApi.callApi('deleteBillMaster', { id: target.id });
+            removeMasterFromLocalState(target.id);
+            window.BerKalaApp.showToast('Tagihan "' + target.name + '" dihapus.');
+          }
+        );
+      });
+    }
+
     document.getElementById('form-bill-master').addEventListener('submit', submitBillMaster);
     document.getElementById('form-bill-payment').addEventListener('submit', submitBillPayment);
+    document.getElementById('form-bill-income').addEventListener('submit', submitMonthlyIncome);
   }
 
   function setDefaultIncome(amount) {
