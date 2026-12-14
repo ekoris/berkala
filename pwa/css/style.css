@@ -2217,6 +2217,27 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  padding-bottom: 72px;
+}
+
+.bills-fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + 14px);
+  z-index: 35;
+  border-radius: 999px;
+  padding: 0 16px;
+  min-height: 44px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  box-shadow: var(--shadow-md);
+}
+
+@media (min-width: 768px) {
+  .bills-fab {
+    right: 24px;
+    bottom: 24px;
+  }
 }
 
 .bills-group {
