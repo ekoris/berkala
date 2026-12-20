@@ -624,6 +624,57 @@ function renameFile(fileId, newName) {
   return serializeFile_(file, '');
 }
 
+/**
+ * Menimpa isi biner berkas di Google Drive (mis. hasil rotasi gambar)
+ * tanpa mengubah ID, folder, nama, maupun tag berkas.
+ * @param {string} fileId
+ * @param {string} base64Data
+ * @param {string=} mimeType
+ */
+function overwriteFileContent(fileId, base64Data, mimeType) {
+  var ctx = getDriveContext_();
+  var file = DriveApp.getFileById(fileId);
+  assertFileInsideRoot_(file, ctx.rootId, ctx.sheetId);
+
+  if (!base64Data) {
+    throw new Error('Data berkas kosong.');
+  }
+
+  var bytes = Utilities.base64Decode(base64Data);
+  if (bytes.length > MAX_FILE_SIZE_BYTES) {
+    throw new Error('Ukuran berkas melebihi batas maksimal 15 MB.');
+  }
+
+  var targetMime = String(mimeType || file.getMimeType() || 'application/octet-stream').trim();
+  var token = ScriptApp.getOAuthToken();
+  var res = UrlFetchApp.fetch(
+    'https://www.googleapis.com/upload/drive/v3/files/' +
+      encodeURIComponent(file.getId()) +
+      '?uploadType=media&fields=id,name,mimeType,size,modifiedTime',
+    {
+      method: 'patch',
+      contentType: targetMime,
+      headers: {
+        Authorization: 'Bearer ' + token
+      },
+      payload: bytes,
+      muteHttpExceptions: true
+    }
+  );
+
+  var code = res.getResponseCode();
+  if (code < 200 || code >= 300) {
+    throw new Error('Gagal menyimpan perubahan gambar (HTTP ' + code + ').');
+  }
+
+  var cache = CacheService.getScriptCache();
+  cache.remove('berkala_thumb_v1_' + file.getId());
+  bumpDriveCacheVer_();
+
+  var updated = DriveApp.getFileById(file.getId());
+  return serializeFile_(updated, '');
+}
+
 function moveFile(fileId, targetFolderId) {
   var ctx = getDriveContext_();
   var file = DriveApp.getFileById(fileId);

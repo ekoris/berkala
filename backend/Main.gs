@@ -110,6 +110,9 @@ function doPost(e) {
       case 'renameFile':
         data = renameFile(payload.fileId, payload.newName);
         break;
+      case 'overwriteFileContent':
+        data = overwriteFileContent(payload.fileId, payload.base64Data, payload.mimeType || '');
+        break;
       case 'moveFile':
         data = moveFile(payload.fileId, payload.targetFolderId || '');
         break;

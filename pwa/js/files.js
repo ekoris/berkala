@@ -1132,6 +1132,156 @@
   }
 
   let previewRotation = 0;
+  let rotateSaveTimer = null;
+  let isSavingRotation = false;
+
+  function setRotateStatus(text) {
+    const el = document.getElementById('preview-rotate-status');
+    if (!el) return;
+    if (!text) {
+      el.textContent = '';
+      el.hidden = true;
+      return;
+    }
+    el.textContent = text;
+    el.hidden = false;
+  }
+
+  function renderRotatedImageBlob(sourceBlobUrl, deg, targetMime) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const w = img.naturalWidth || img.width;
+          const h = img.naturalHeight || img.height;
+          const sideways = deg === 90 || deg === 270;
+          const canvas = document.createElement('canvas');
+          canvas.width = sideways ? h : w;
+          canvas.height = sideways ? w : h;
+          const ctx = canvas.getContext('2d');
+          if (targetMime === 'image/jpeg') {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+          }
+          ctx.translate(canvas.width / 2, canvas.height / 2);
+          ctx.rotate((deg * Math.PI) / 180);
+          ctx.drawImage(img, -w / 2, -h / 2);
+          const quality = targetMime === 'image/png' ? undefined : 0.92;
+          canvas.toBlob(
+            (outBlob) => {
+              if (!outBlob) {
+                reject(new Error('Gagal membuat gambar hasil rotasi.'));
+                return;
+              }
+              resolve(outBlob);
+            },
+            targetMime,
+            quality
+          );
+        } catch (err) {
+          reject(err);
+        }
+      };
+      img.onerror = () => reject(new Error('Gagal memuat gambar untuk diputar.'));
+      img.src = sourceBlobUrl;
+    });
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = String(reader.result || '');
+        const commaIdx = res.indexOf(',');
+        resolve(commaIdx !== -1 ? res.slice(commaIdx + 1) : res);
+      };
+      reader.onerror = () => reject(new Error('Gagal mengonversi gambar.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function persistRotatedPreviewImage() {
+    if (isSavingRotation) {
+      rotateSaveTimer = setTimeout(persistRotatedPreviewImage, 400);
+      return;
+    }
+    const meta = state.activePreviewMeta;
+    const sourceUrl = state.activePreviewBlobUrl;
+    const deg = ((previewRotation % 360) + 360) % 360;
+    if (!meta || !sourceUrl || deg === 0) {
+      setRotateStatus('');
+      return;
+    }
+
+    const origMime = String(meta.mimeType || '').toLowerCase();
+    const targetMime =
+      origMime === 'image/png' || origMime === 'image/webp' ? origMime : 'image/jpeg';
+
+    isSavingRotation = true;
+    setRotateStatus('Menyimpan...');
+
+    try {
+      const rotatedBlob = await renderRotatedImageBlob(sourceUrl, deg, targetMime);
+      const base64Data = await blobToBase64(rotatedBlob);
+      const updated = await window.BerKalaApi.callApi('overwriteFileContent', {
+        fileId: meta.id,
+        base64Data: base64Data,
+        mimeType: targetMime
+      });
+
+      const nextUrl = URL.createObjectURL(rotatedBlob);
+      const img = document.querySelector('#preview-container img');
+      const prevUrl = state.activePreviewBlobUrl;
+
+      // Jika user masih di berkas yang sama & sudut tidak berubah selama upload, swap base image
+      if (state.activePreviewMeta && state.activePreviewMeta.id === meta.id) {
+        const currentDeg = ((previewRotation % 360) + 360) % 360;
+        const remainingDeg = ((currentDeg - deg) % 360 + 360) % 360;
+        state.activePreviewBlobUrl = nextUrl;
+        state.activePreviewMeta = Object.assign({}, meta, updated || {}, {
+          mimeType: targetMime,
+          size: rotatedBlob.size
+        });
+        previewRotation = remainingDeg;
+
+        if (img) {
+          img.style.transition = 'none';
+          img.onload = () => {
+            applyPreviewRotation();
+            requestAnimationFrame(() => {
+              img.style.transition = '';
+            });
+          };
+          img.src = nextUrl;
+        }
+        if (prevUrl) {
+          setTimeout(() => URL.revokeObjectURL(prevUrl), 1000);
+        }
+
+        if (remainingDeg !== 0) {
+          rotateSaveTimer = setTimeout(persistRotatedPreviewImage, 500);
+        } else {
+          setRotateStatus('Tersimpan');
+          setTimeout(() => {
+            if (previewRotation === 0 && !isSavingRotation) {
+              setRotateStatus('');
+            }
+          }, 2500);
+        }
+      } else {
+        URL.revokeObjectURL(nextUrl);
+      }
+
+      thumbnailCache.delete(meta.id);
+      invalidateDriveCache();
+      reloadCurrent();
+    } catch (err) {
+      setRotateStatus('Gagal simpan');
+      window.BerKalaApp.showToast(err.message || 'Gagal menyimpan rotasi gambar.', true);
+    } finally {
+      isSavingRotation = false;
+    }
+  }
 
   function applyPreviewRotation() {
     const img = document.querySelector('#preview-container img');
@@ -1163,11 +1313,22 @@
   function rotatePreview(delta) {
     previewRotation = (previewRotation + delta + 360) % 360;
     applyPreviewRotation();
+
+    clearTimeout(rotateSaveTimer);
+    if (previewRotation === 0) {
+      setRotateStatus('');
+      return;
+    }
+    setRotateStatus('Menyimpan...');
+    rotateSaveTimer = setTimeout(persistRotatedPreviewImage, 800);
   }
 
   async function openPreviewModal(file) {
+    clearTimeout(rotateSaveTimer);
+    rotateSaveTimer = null;
     revokePreviewUrl();
     previewRotation = 0;
+    setRotateStatus('');
     state.activePreviewMeta = file;
 
     document.getElementById('modal-preview-title').textContent = file.name;

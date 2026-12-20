@@ -1757,6 +1757,11 @@ textarea {
   color: var(--text-muted);
 }
 
+.preview-rotate-status {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
 .preview-container {
   display: flex;
   flex-direction: column;
