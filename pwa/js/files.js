@@ -1549,13 +1549,13 @@
     const container = document.getElementById('preview-container');
     if (isSideways && container) {
       const boxWidth = container.clientWidth || window.innerWidth - 48;
-      const boxHeight = Math.round(window.innerHeight * 0.6);
+      const boxHeight = Math.round(window.innerHeight * 0.74);
       img.style.maxWidth = boxHeight + 'px';
       img.style.maxHeight = boxWidth + 'px';
       container.style.minHeight = Math.min(boxWidth, boxHeight) + 'px';
     } else {
       img.style.maxWidth = '100%';
-      img.style.maxHeight = '60dvh';
+      img.style.maxHeight = '74dvh';
       if (container) {
         container.style.minHeight = '200px';
       }
