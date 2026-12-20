@@ -1007,6 +1007,7 @@
           <button id="btn-preview-rotate-left" type="button" class="btn btn-secondary btn-sm" aria-label="Putar kiri 90 derajat">↺ Putar Kiri</button>
           <span id="preview-rotate-angle" class="preview-rotate-angle">0°</span>
           <button id="btn-preview-rotate-right" type="button" class="btn btn-secondary btn-sm" aria-label="Putar kanan 90 derajat">↻ Putar Kanan</button>
+          <button id="btn-preview-crop" type="button" class="btn btn-secondary btn-sm" aria-label="Potong gambar">Crop</button>
           <span id="preview-rotate-status" class="preview-rotate-status" hidden></span>
         </div>
         <div id="preview-container" class="preview-container"></div>
@@ -1079,6 +1080,45 @@
           <button id="btn-submit-export-pdf" type="submit" class="btn btn-primary">Buat &amp; Unduh PDF</button>
         </div>
       </form>
+    </div>
+
+    <!-- Modal: Crop Gambar -->
+    <div id="modal-crop-image" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="modal-crop-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-crop-title" class="modal-title">Crop Gambar</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <div class="modal-body stack-form">
+        <div class="crop-toolbar">
+          <button type="button" class="btn btn-secondary btn-sm crop-ratio-btn active" data-crop-ratio="free">Bebas</button>
+          <button type="button" class="btn btn-secondary btn-sm crop-ratio-btn" data-crop-ratio="1">1:1</button>
+          <button type="button" class="btn btn-secondary btn-sm crop-ratio-btn" data-crop-ratio="1.3333">4:3</button>
+          <button type="button" class="btn btn-secondary btn-sm crop-ratio-btn" data-crop-ratio="1.586">KTP</button>
+          <button type="button" class="btn btn-secondary btn-sm crop-ratio-btn" data-crop-ratio="0.707">A4</button>
+          <button id="btn-crop-reset" type="button" class="btn btn-secondary btn-sm">Reset</button>
+        </div>
+        <div id="crop-loading" class="state-box" hidden>
+          <div class="spinner" aria-hidden="true"></div>
+          <p>Memuat gambar...</p>
+        </div>
+        <div id="crop-stage-wrap" class="crop-stage-wrap" hidden>
+          <div id="crop-stage" class="crop-stage">
+            <img id="crop-image" alt="Crop preview" draggable="false">
+            <div id="crop-box" class="crop-box">
+              <div class="crop-grid" aria-hidden="true"></div>
+              <span class="crop-handle crop-handle-nw" data-handle="nw"></span>
+              <span class="crop-handle crop-handle-ne" data-handle="ne"></span>
+              <span class="crop-handle crop-handle-sw" data-handle="sw"></span>
+              <span class="crop-handle crop-handle-se" data-handle="se"></span>
+            </div>
+          </div>
+        </div>
+        <p id="crop-dimensions" class="ocr-file-meta">Geser area kotak atau tarik sudut untuk memotong gambar.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+        <button id="btn-crop-save" type="button" class="btn btn-primary" disabled>Simpan Crop</button>
+      </div>
     </div>
 
     <!-- Modal: Unduh Berkas (Kompres) -->

@@ -487,6 +487,10 @@
     );
     if (isImageFile(file)) {
       actions.push({
+        label: 'Crop Gambar',
+        onClick: () => openCropImageModal(file)
+      });
+      actions.push({
         label: 'Unduh sebagai PDF',
         onClick: () => openCompressDownloadModal(file, 'pdf')
       });
@@ -2539,6 +2543,284 @@
     }
   }
 
+  /* ---- Crop Gambar (Pointer Events + Overwrite Drive) ---- */
+  let cropTargetFile = null;
+  let cropSourceBlobUrl = '';
+  let cropRatio = 0; // 0 = bebas
+  let cropRect = { x: 0, y: 0, w: 0, h: 0 };
+  let cropDragState = null;
+
+  function updateCropBoxUi() {
+    const box = document.getElementById('crop-box');
+    const img = document.getElementById('crop-image');
+    const dimEl = document.getElementById('crop-dimensions');
+    if (!box || !img) return;
+
+    box.style.left = cropRect.x + 'px';
+    box.style.top = cropRect.y + 'px';
+    box.style.width = cropRect.w + 'px';
+    box.style.height = cropRect.h + 'px';
+
+    if (dimEl && img.clientWidth > 0 && img.clientHeight > 0) {
+      const scaleX = (img.naturalWidth || img.clientWidth) / img.clientWidth;
+      const scaleY = (img.naturalHeight || img.clientHeight) / img.clientHeight;
+      const outW = Math.max(1, Math.round(cropRect.w * scaleX));
+      const outH = Math.max(1, Math.round(cropRect.h * scaleY));
+      dimEl.textContent = 'Hasil crop: ' + outW + ' × ' + outH + ' px';
+    }
+  }
+
+  function resetCropRect() {
+    const img = document.getElementById('crop-image');
+    if (!img || img.clientWidth === 0 || img.clientHeight === 0) return;
+
+    const stageW = img.clientWidth;
+    const stageH = img.clientHeight;
+    let w = stageW * 0.9;
+    let h = stageH * 0.9;
+
+    if (cropRatio > 0) {
+      if (w / h > cropRatio) {
+        w = h * cropRatio;
+      } else {
+        h = w / cropRatio;
+      }
+    }
+
+    cropRect = {
+      x: Math.round((stageW - w) / 2),
+      y: Math.round((stageH - h) / 2),
+      w: Math.round(w),
+      h: Math.round(h)
+    };
+    updateCropBoxUi();
+  }
+
+  function setCropRatio(ratioVal) {
+    cropRatio = ratioVal === 'free' ? 0 : Number(ratioVal) || 0;
+    document.querySelectorAll('.crop-ratio-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-crop-ratio') === String(ratioVal));
+    });
+    resetCropRect();
+  }
+
+  function startCropDrag(e) {
+    const box = document.getElementById('crop-box');
+    const img = document.getElementById('crop-image');
+    if (!box || !img) return;
+
+    const handle = e.target && e.target.getAttribute ? e.target.getAttribute('data-handle') : '';
+    const mode = handle || 'move';
+    e.preventDefault();
+    cropDragState = {
+      mode: mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      orig: { x: cropRect.x, y: cropRect.y, w: cropRect.w, h: cropRect.h },
+      maxW: img.clientWidth,
+      maxH: img.clientHeight
+    };
+    if (e.currentTarget && e.currentTarget.setPointerCapture) {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch (err) {
+        // Abaikan jika browser menolak capture
+      }
+    }
+  }
+
+  function moveCropDrag(e) {
+    if (!cropDragState) return;
+    const dx = e.clientX - cropDragState.startX;
+    const dy = e.clientY - cropDragState.startY;
+    const { mode, orig, maxW, maxH } = cropDragState;
+    const minSize = 40;
+
+    let x = orig.x;
+    let y = orig.y;
+    let w = orig.w;
+    let h = orig.h;
+
+    if (mode === 'move') {
+      x = Math.max(0, Math.min(maxW - orig.w, orig.x + dx));
+      y = Math.max(0, Math.min(maxH - orig.h, orig.y + dy));
+    } else {
+      if (mode === 'se') {
+        w = Math.max(minSize, Math.min(maxW - orig.x, orig.w + dx));
+        h = cropRatio > 0 ? w / cropRatio : Math.max(minSize, Math.min(maxH - orig.y, orig.h + dy));
+        if (y + h > maxH) {
+          h = maxH - y;
+          if (cropRatio > 0) w = h * cropRatio;
+        }
+      } else if (mode === 'sw') {
+        const right = orig.x + orig.w;
+        w = Math.max(minSize, Math.min(right, orig.w - dx));
+        h = cropRatio > 0 ? w / cropRatio : Math.max(minSize, Math.min(maxH - orig.y, orig.h + dy));
+        if (y + h > maxH) {
+          h = maxH - y;
+          if (cropRatio > 0) w = h * cropRatio;
+        }
+        x = right - w;
+      } else if (mode === 'ne') {
+        const bottom = orig.y + orig.h;
+        w = Math.max(minSize, Math.min(maxW - orig.x, orig.w + dx));
+        h = cropRatio > 0 ? w / cropRatio : Math.max(minSize, Math.min(bottom, orig.h - dy));
+        if (bottom - h < 0) {
+          h = bottom;
+          if (cropRatio > 0) w = h * cropRatio;
+        }
+        y = bottom - h;
+      } else if (mode === 'nw') {
+        const right = orig.x + orig.w;
+        const bottom = orig.y + orig.h;
+        w = Math.max(minSize, Math.min(right, orig.w - dx));
+        h = cropRatio > 0 ? w / cropRatio : Math.max(minSize, Math.min(bottom, orig.h - dy));
+        if (bottom - h < 0) {
+          h = bottom;
+          if (cropRatio > 0) w = h * cropRatio;
+        }
+        x = right - w;
+        y = bottom - h;
+      }
+    }
+
+    cropRect = {
+      x: Math.max(0, x),
+      y: Math.max(0, y),
+      w: Math.max(minSize, Math.min(maxW - Math.max(0, x), w)),
+      h: Math.max(minSize, Math.min(maxH - Math.max(0, y), h))
+    };
+    updateCropBoxUi();
+  }
+
+  function endCropDrag() {
+    cropDragState = null;
+  }
+
+  function revokeCropSourceUrl() {
+    if (cropSourceBlobUrl) {
+      URL.revokeObjectURL(cropSourceBlobUrl);
+      cropSourceBlobUrl = '';
+    }
+  }
+
+  async function openCropImageModal(file) {
+    if (!file || !isImageFile(file)) return;
+    cropTargetFile = file;
+    cropRatio = 0;
+    document.querySelectorAll('.crop-ratio-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-crop-ratio') === 'free');
+    });
+
+    const loadingEl = document.getElementById('crop-loading');
+    const stageWrap = document.getElementById('crop-stage-wrap');
+    const saveBtn = document.getElementById('btn-crop-save');
+    const cropImg = document.getElementById('crop-image');
+
+    loadingEl.hidden = false;
+    stageWrap.hidden = true;
+    saveBtn.disabled = true;
+    window.BerKalaApp.openModal('modal-crop-image');
+
+    try {
+      let useUrl = '';
+      if (
+        state.activePreviewMeta &&
+        state.activePreviewMeta.id === file.id &&
+        state.activePreviewBlobUrl &&
+        previewRotation === 0
+      ) {
+        useUrl = state.activePreviewBlobUrl;
+        cropTargetFile = state.activePreviewMeta;
+      } else {
+        const data = await window.BerKalaApi.callApi('downloadFile', { fileId: file.id });
+        cropTargetFile = data;
+        revokeCropSourceUrl();
+        const blob = base64ToBlob(data.base64, data.mimeType || 'image/jpeg');
+        cropSourceBlobUrl = URL.createObjectURL(blob);
+        useUrl = cropSourceBlobUrl;
+      }
+
+      cropImg.onload = () => {
+        loadingEl.hidden = true;
+        stageWrap.hidden = false;
+        saveBtn.disabled = false;
+        requestAnimationFrame(() => resetCropRect());
+      };
+      cropImg.src = useUrl;
+    } catch (err) {
+      loadingEl.hidden = true;
+      window.BerKalaApp.showToast(err.message || 'Gagal memuat gambar untuk crop.', true);
+    }
+  }
+
+  async function saveCroppedImage() {
+    const img = document.getElementById('crop-image');
+    const saveBtn = document.getElementById('btn-crop-save');
+    if (!img || !cropTargetFile || img.clientWidth === 0 || img.clientHeight === 0) return;
+
+    const scaleX = (img.naturalWidth || img.clientWidth) / img.clientWidth;
+    const scaleY = (img.naturalHeight || img.clientHeight) / img.clientHeight;
+    const sx = Math.max(0, Math.round(cropRect.x * scaleX));
+    const sy = Math.max(0, Math.round(cropRect.y * scaleY));
+    const sw = Math.max(1, Math.min((img.naturalWidth || img.clientWidth) - sx, Math.round(cropRect.w * scaleX)));
+    const sh = Math.max(1, Math.min((img.naturalHeight || img.clientHeight) - sy, Math.round(cropRect.h * scaleY)));
+
+    const origMime = String(cropTargetFile.mimeType || '').toLowerCase();
+    const targetMime =
+      origMime === 'image/png' || origMime === 'image/webp' ? origMime : 'image/jpeg';
+
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Menyimpan...';
+
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = sw;
+      canvas.height = sh;
+      const ctx = canvas.getContext('2d');
+      if (targetMime === 'image/jpeg') {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, sw, sh);
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      const croppedBlob = await new Promise((resolve, reject) => {
+        canvas.toBlob(
+          (b) => (b ? resolve(b) : reject(new Error('Gagal memotong gambar.'))),
+          targetMime,
+          targetMime === 'image/png' ? undefined : 0.92
+        );
+      });
+
+      const base64Data = await blobToBase64(croppedBlob);
+      const updated = await window.BerKalaApi.callApi('overwriteFileContent', {
+        fileId: cropTargetFile.id,
+        base64Data: base64Data,
+        mimeType: targetMime
+      });
+
+      thumbnailCache.delete(cropTargetFile.id);
+      invalidateDriveCache();
+      revokeCropSourceUrl();
+      window.BerKalaApp.closeModal();
+      window.BerKalaApp.showToast(
+        'Gambar berhasil di-crop dan disimpan (' + sw + '×' + sh + ' px).'
+      );
+      await reloadCurrent();
+      if (updated && updated.id) {
+        state.activePreviewMeta = Object.assign({}, cropTargetFile, updated, {
+          mimeType: targetMime,
+          size: croppedBlob.size
+        });
+      }
+    } catch (err) {
+      window.BerKalaApp.showToast(err.message || 'Gagal menyimpan hasil crop.', true);
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Simpan Crop';
+    }
+  }
+
   function bindEvents() {
     syncViewToggleUi();
     document.getElementById('btn-files-view-list').addEventListener('click', () => setViewMode('list'));
@@ -2678,6 +2960,24 @@
 
     document.getElementById('btn-preview-rotate-left').addEventListener('click', () => rotatePreview(-90));
     document.getElementById('btn-preview-rotate-right').addEventListener('click', () => rotatePreview(90));
+    document.getElementById('btn-preview-crop').addEventListener('click', () => {
+      if (state.activePreviewMeta) {
+        openCropImageModal(state.activePreviewMeta);
+      }
+    });
+
+    const cropBox = document.getElementById('crop-box');
+    if (cropBox) {
+      cropBox.addEventListener('pointerdown', startCropDrag);
+      window.addEventListener('pointermove', moveCropDrag);
+      window.addEventListener('pointerup', endCropDrag);
+      window.addEventListener('pointercancel', endCropDrag);
+    }
+    document.querySelectorAll('.crop-ratio-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setCropRatio(btn.getAttribute('data-crop-ratio')));
+    });
+    document.getElementById('btn-crop-reset').addEventListener('click', resetCropRect);
+    document.getElementById('btn-crop-save').addEventListener('click', saveCroppedImage);
 
     document.getElementById('btn-ocr-copy').addEventListener('click', copyOcrText);
     document.getElementById('btn-ocr-retry').addEventListener('click', () => {
