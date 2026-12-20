@@ -19,7 +19,7 @@
 
   const TAB_TITLES = {
     files: 'Berkas Keluarga',
-    pdf: 'Gabung PDF',
+    pdf: 'PDF Editor',
     notes: 'Catatan Keluarga',
     bills: 'Tagihan Bulanan',
     agenda: 'Agenda Keluarga',
@@ -29,7 +29,7 @@
 
   const TAB_ROUTES = {
     files: '/berkas',
-    pdf: '/gabung-pdf',
+    pdf: '/pdf-editor',
     notes: '/catatan',
     bills: '/tagihan',
     agenda: '/agenda',
@@ -40,6 +40,7 @@
   const ROUTE_TO_TAB = {
     '/berkas': 'files',
     '/files': 'files',
+    '/pdf-editor': 'pdf',
     '/gabung-pdf': 'pdf',
     '/pdf': 'pdf',
     '/catatan': 'notes',

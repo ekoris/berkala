@@ -2311,6 +2311,33 @@ textarea {
   color: var(--primary);
 }
 
+.pdf-mode-tabs {
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  align-self: flex-start;
+}
+
+.pdf-mode-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: calc(var(--radius-md) - 4px);
+  cursor: pointer;
+}
+
+.pdf-mode-tab.active {
+  background: var(--primary);
+  color: #fff;
+}
+
 /* Crop Image Modal */
 .crop-toolbar {
   display: flex;

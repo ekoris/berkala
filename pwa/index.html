@@ -97,7 +97,7 @@
             <path d="M12 18v-6"/>
             <path d="M9 15h6"/>
           </svg>
-          <span>Gabung PDF</span>
+          <span>PDF Editor</span>
         </button>
         <button type="button" class="nav-item" data-tab="notes">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -313,9 +313,15 @@
           </div>
         </section>
 
-        <!-- TAB: GABUNG PDF -->
+        <!-- TAB: PDF EDITOR -->
         <section id="view-pdf" class="tab-view" hidden>
           <div class="pdf-tool-container">
+            <div class="pdf-mode-tabs" role="tablist" aria-label="Mode PDF Editor">
+              <button id="btn-pdf-mode-merge" type="button" class="pdf-mode-tab active" role="tab" aria-selected="true">Gabung PDF</button>
+              <button id="btn-pdf-mode-compress" type="button" class="pdf-mode-tab" role="tab" aria-selected="false">Kompres PDF</button>
+            </div>
+
+            <div id="pdf-merge-panel" class="pdf-tool-container">
             <div class="card pdf-tool-card">
               <div class="section-heading-row">
                 <div>
@@ -379,6 +385,66 @@
               <p id="pdf-tool-progress" class="muted-note" hidden></p>
               <div class="settings-form-actions">
                 <button id="btn-pdf-tool-generate" type="button" class="btn btn-primary" disabled>Generate &amp; Unduh PDF</button>
+              </div>
+            </div>
+            </div>
+
+            <div id="pdf-compress-panel" class="pdf-tool-container" hidden>
+              <div class="card pdf-tool-card">
+                <div>
+                  <h2 class="section-heading">Kompres File PDF</h2>
+                  <p class="muted-note">Perkecil ukuran file PDF (terutama hasil scan/foto) langsung di browser tanpa batas server.</p>
+                </div>
+
+                <label class="dropzone pdf-tool-dropzone" for="pdf-compress-file-input" id="pdf-compress-dropzone">
+                  <input id="pdf-compress-file-input" type="file" accept="application/pdf,.pdf" hidden>
+                  <span class="dropzone-title">Pilih file PDF atau seret ke sini</span>
+                  <span class="dropzone-sub">Maksimal 15 MB (.pdf)</span>
+                  <span id="pdf-compress-selected-name" class="dropzone-selected" hidden></span>
+                </label>
+
+                <div class="pdf-tool-source-actions">
+                  <button id="btn-pdf-compress-pick-drive" type="button" class="btn btn-secondary">Ambil dari Berkas Drive</button>
+                  <button id="btn-pdf-compress-clear" type="button" class="btn btn-secondary" disabled>Hapus Pilihan</button>
+                </div>
+              </div>
+
+              <div class="card pdf-tool-card">
+                <h3 class="section-heading">Pengaturan Kompresi</h3>
+                <div class="pdf-settings-grid">
+                  <div class="field">
+                    <label for="pdf-compress-quality">Kualitas JPEG</label>
+                    <select id="pdf-compress-quality">
+                      <option value="0.45">Ringan (45% — paling kecil)</option>
+                      <option value="0.65" selected>Sedang (65% — seimbang)</option>
+                      <option value="0.8">Tinggi (80% — tajam)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="pdf-compress-scale">Resolusi Render</label>
+                    <select id="pdf-compress-scale">
+                      <option value="1.0">Kecil (1.0× — maks hemat)</option>
+                      <option value="1.35" selected>Sedang (1.35× — jelas)</option>
+                      <option value="1.75">Tinggi (1.75× — tajam)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="pdf-compress-target-size">Target Maks Ukuran</label>
+                    <select id="pdf-compress-target-size">
+                      <option value="0" selected>Tidak dibatasi</option>
+                      <option value="512000">Maks 500 KB</option>
+                      <option value="1048576">Maks 1 MB</option>
+                      <option value="2097152">Maks 2 MB</option>
+                      <option value="5242880">Maks 5 MB</option>
+                    </select>
+                  </div>
+                </div>
+                <p class="muted-note">Catatan: Setiap halaman dirender ulang menjadi gambar JPEG terkompresi (ideal untuk PDF scan/dokumen foto; teks tidak lagi bisa diseleksi).</p>
+                <p id="pdf-compress-progress" class="muted-note" hidden></p>
+                <div class="settings-form-actions">
+                  <button id="btn-pdf-compress-run" type="button" class="btn btn-primary" disabled>Kompres &amp; Unduh PDF</button>
+                  <button id="btn-pdf-compress-overwrite" type="button" class="btn btn-secondary" hidden disabled>Simpan Timpa Asli (Drive)</button>
+                </div>
               </div>
             </div>
           </div>
@@ -861,7 +927,7 @@
           <path d="M12 18v-6"/>
           <path d="M9 15h6"/>
         </svg>
-        <span>PDF</span>
+        <span>PDF Editor</span>
       </button>
       <button type="button" class="bottom-nav-item" data-tab="notes">
         <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">

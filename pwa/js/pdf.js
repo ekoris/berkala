@@ -5,12 +5,44 @@
 (function (window) {
   const MAX_FILE_BYTES = 15 * 1024 * 1024;
   let pdfLibPromise = null;
+  let pdfJsPromise = null;
   let queueItems = []; // { uid, source: 'local'|'drive', name, mimeType, size, file?, fileId?, previewUrl? }
   let dragFromIdx = -1;
   let drivePickerSelected = new Map();
+  let drivePickerMode = 'merge'; // 'merge' | 'compress'
+  let compressSourceItem = null; // { source: 'local'|'drive', name, size, file?, fileId? }
   let driveSearchTimer = null;
   let drivePickerFolderId = '';
   let drivePickerParentId = '';
+
+  function ensurePdfJsLoaded() {
+    if (window.pdfjsLib) {
+      return Promise.resolve(window.pdfjsLib);
+    }
+    if (pdfJsPromise) {
+      return pdfJsPromise;
+    }
+    pdfJsPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      script.async = true;
+      script.onload = () => {
+        if (window.pdfjsLib) {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          resolve(window.pdfjsLib);
+        } else {
+          reject(new Error('Library pdf.js gagal dimuat.'));
+        }
+      };
+      script.onerror = () => {
+        pdfJsPromise = null;
+        reject(new Error('Gagal memuat pdf.js dari CDN. Periksa koneksi internet.'));
+      };
+      document.head.appendChild(script);
+    });
+    return pdfJsPromise;
+  }
 
   function ensurePdfLibLoaded() {
     if (window.PDFLib) {
@@ -523,6 +555,9 @@
     });
 
     supportedFiles.forEach((file) => {
+      if (drivePickerMode === 'compress' && !isPdfFile(file.mimeType, file.name)) {
+        return;
+      }
       const row = document.createElement('label');
       row.className = 'pdf-drive-picker-item';
 
@@ -531,8 +566,18 @@
       cb.className = 'file-select-checkbox';
       cb.checked = drivePickerSelected.has(file.id);
       cb.addEventListener('change', () => {
-        if (cb.checked) drivePickerSelected.set(file.id, file);
-        else drivePickerSelected.delete(file.id);
+        if (drivePickerMode === 'compress') {
+          drivePickerSelected.clear();
+          if (cb.checked) {
+            drivePickerSelected.set(file.id, file);
+            listEl.querySelectorAll('input[type="checkbox"]').forEach((other) => {
+              if (other !== cb) other.checked = false;
+            });
+          }
+        } else {
+          if (cb.checked) drivePickerSelected.set(file.id, file);
+          else drivePickerSelected.delete(file.id);
+        }
         syncDrivePickerButton();
       });
 
@@ -623,18 +668,35 @@
     }
   }
 
-  function openDrivePickerModal() {
+  function openDrivePickerModal(mode) {
+    drivePickerMode = mode === 'compress' ? 'compress' : 'merge';
     drivePickerSelected = new Map();
     drivePickerFolderId = '';
     drivePickerParentId = '';
     syncDrivePickerButton();
     const input = document.getElementById('pdf-drive-search-input');
     input.value = '';
+    document.getElementById('modal-pdf-drive-picker-title').textContent =
+      drivePickerMode === 'compress' ? 'Pilih File PDF dari Drive' : 'Ambil Berkas dari Drive';
     window.BerKalaApp.openModal('modal-pdf-drive-picker');
     loadDrivePickerFolder('');
   }
 
   function confirmDrivePickerSelection() {
+    if (drivePickerMode === 'compress') {
+      const chosen = Array.from(drivePickerSelected.values())[0];
+      if (!chosen) return;
+      compressSourceItem = {
+        source: 'drive',
+        fileId: chosen.id,
+        name: chosen.name,
+        size: chosen.size || 0
+      };
+      syncCompressSourceUi();
+      window.BerKalaApp.closeModal();
+      return;
+    }
+
     let added = 0;
     drivePickerSelected.forEach((file) => {
       queueItems.push({
@@ -652,6 +714,260 @@
     renderQueue();
     if (added > 0) {
       window.BerKalaApp.showToast(added + ' berkas dari Drive ditambahkan ke urutan PDF.');
+    }
+  }
+
+  /* ---- Kompres PDF (pdf.js render -> JPEG -> pdf-lib rebuild) ---- */
+  function setPdfEditorMode(mode) {
+    const isCompress = mode === 'compress';
+    const mergeBtn = document.getElementById('btn-pdf-mode-merge');
+    const compressBtn = document.getElementById('btn-pdf-mode-compress');
+    const mergePanel = document.getElementById('pdf-merge-panel');
+    const compressPanel = document.getElementById('pdf-compress-panel');
+
+    if (mergeBtn) {
+      mergeBtn.classList.toggle('active', !isCompress);
+      mergeBtn.setAttribute('aria-selected', !isCompress ? 'true' : 'false');
+    }
+    if (compressBtn) {
+      compressBtn.classList.toggle('active', isCompress);
+      compressBtn.setAttribute('aria-selected', isCompress ? 'true' : 'false');
+    }
+    if (mergePanel) mergePanel.hidden = isCompress;
+    if (compressPanel) compressPanel.hidden = !isCompress;
+  }
+
+  function syncCompressSourceUi() {
+    const nameEl = document.getElementById('pdf-compress-selected-name');
+    const clearBtn = document.getElementById('btn-pdf-compress-clear');
+    const runBtn = document.getElementById('btn-pdf-compress-run');
+    const overwriteBtn = document.getElementById('btn-pdf-compress-overwrite');
+    const progressEl = document.getElementById('pdf-compress-progress');
+
+    if (!compressSourceItem) {
+      if (nameEl) {
+        nameEl.hidden = true;
+        nameEl.textContent = '';
+      }
+      if (clearBtn) clearBtn.disabled = true;
+      if (runBtn) runBtn.disabled = true;
+      if (overwriteBtn) {
+        overwriteBtn.hidden = true;
+        overwriteBtn.disabled = true;
+      }
+      if (progressEl) {
+        progressEl.hidden = true;
+        progressEl.textContent = '';
+      }
+      return;
+    }
+
+    if (nameEl) {
+      nameEl.textContent =
+        compressSourceItem.name +
+        ' (' +
+        formatBytes(compressSourceItem.size) +
+        ' • ' +
+        (compressSourceItem.source === 'drive' ? 'Drive' : 'Lokal') +
+        ')';
+      nameEl.hidden = false;
+    }
+    if (clearBtn) clearBtn.disabled = false;
+    if (runBtn) runBtn.disabled = false;
+    if (overwriteBtn) {
+      const isDrive = compressSourceItem.source === 'drive';
+      overwriteBtn.hidden = !isDrive;
+      overwriteBtn.disabled = !isDrive;
+    }
+  }
+
+  function selectLocalPdfForCompress(file) {
+    if (!file) return;
+    if (!isPdfFile(file.type, file.name)) {
+      window.BerKalaApp.showToast('Pilih berkas PDF (.pdf).', true);
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      window.BerKalaApp.showToast('Ukuran PDF melebihi batas maksimal 15 MB.', true);
+      return;
+    }
+    compressSourceItem = {
+      source: 'local',
+      name: file.name,
+      size: file.size,
+      file: file
+    };
+    syncCompressSourceUi();
+  }
+
+  function uint8ToBase64(bytes) {
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      const slice = bytes.subarray(i, i + chunkSize);
+      binary += String.fromCharCode.apply(null, slice);
+    }
+    return btoa(binary);
+  }
+
+  async function renderCompressedPdfBytes(pdfjsLib, PDFLib, sourceBytes, scale, quality, progressEl) {
+    const srcDoc = await pdfjsLib.getDocument({ data: sourceBytes.slice() }).promise;
+    const outDoc = await PDFLib.PDFDocument.create();
+    const numPages = srcDoc.numPages;
+
+    for (let p = 1; p <= numPages; p++) {
+      if (progressEl) {
+        progressEl.textContent =
+          'Merender halaman ' + p + '/' + numPages + ' (skala ' + scale + '×, ' + Math.round(quality * 100) + '%)...';
+      }
+      const page = await srcDoc.getPage(p);
+      const baseViewport = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: scale });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.floor(viewport.width));
+      canvas.height = Math.max(1, Math.floor(viewport.height));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+
+      const jpgBlob = await new Promise((resolve, reject) => {
+        canvas.toBlob(
+          (b) => (b ? resolve(b) : reject(new Error('Gagal mengompres halaman ' + p))),
+          'image/jpeg',
+          quality
+        );
+      });
+      const jpgBytes = new Uint8Array(await jpgBlob.arrayBuffer());
+      const embeddedImg = await outDoc.embedJpg(jpgBytes);
+      const outPage = outDoc.addPage([baseViewport.width, baseViewport.height]);
+      outPage.drawImage(embeddedImg, {
+        x: 0,
+        y: 0,
+        width: baseViewport.width,
+        height: baseViewport.height
+      });
+
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+
+    const bytes = await outDoc.save();
+    return { pdfBytes: bytes, pageCount: numPages };
+  }
+
+  async function runPdfCompression(overwriteDrive) {
+    if (!compressSourceItem) return;
+
+    const baseQuality = Number(document.getElementById('pdf-compress-quality').value) || 0.65;
+    const baseScale = Number(document.getElementById('pdf-compress-scale').value) || 1.35;
+    const targetBytes = Number(document.getElementById('pdf-compress-target-size').value) || 0;
+
+    const runBtn = document.getElementById('btn-pdf-compress-run');
+    const overwriteBtn = document.getElementById('btn-pdf-compress-overwrite');
+    const progressEl = document.getElementById('pdf-compress-progress');
+
+    runBtn.disabled = true;
+    overwriteBtn.disabled = true;
+    progressEl.hidden = false;
+    progressEl.textContent = 'Memuat mesin kompresi PDF...';
+
+    try {
+      const [pdfjsLib, PDFLib] = await Promise.all([
+        ensurePdfJsLoaded(),
+        ensurePdfLibLoaded()
+      ]);
+
+      progressEl.textContent = 'Membaca file PDF...';
+      let rawBytes;
+      if (compressSourceItem.source === 'local') {
+        rawBytes = new Uint8Array(await compressSourceItem.file.arrayBuffer());
+      } else {
+        const data = await window.BerKalaApi.callApi('downloadFile', {
+          fileId: compressSourceItem.fileId
+        });
+        rawBytes = base64ToUint8Array(data.base64);
+      }
+
+      const origSize = rawBytes.length;
+      const presets =
+        targetBytes > 0
+          ? [
+              { scale: baseScale, quality: baseQuality },
+              { scale: Math.min(baseScale, 1.25), quality: Math.min(baseQuality, 0.58) },
+              { scale: 1.05, quality: 0.48 },
+              { scale: 0.9, quality: 0.4 },
+              { scale: 0.75, quality: 0.32 }
+            ]
+          : [{ scale: baseScale, quality: baseQuality }];
+
+      let result = null;
+      for (let i = 0; i < presets.length; i++) {
+        const pr = presets[i];
+        if (i > 0) {
+          progressEl.textContent =
+            'Ukuran ' +
+            formatBytes(result.pdfBytes.length) +
+            ' > ' +
+            formatBytes(targetBytes) +
+            ', mengompres ulang...';
+        }
+        result = await renderCompressedPdfBytes(
+          pdfjsLib,
+          PDFLib,
+          rawBytes,
+          pr.scale,
+          pr.quality,
+          progressEl
+        );
+        if (targetBytes <= 0 || result.pdfBytes.length <= targetBytes) {
+          break;
+        }
+      }
+
+      const newSize = result.pdfBytes.length;
+      const pct = origSize > 0 ? Math.round(((origSize - newSize) / origSize) * 100) : 0;
+      const savingMsg =
+        pct > 0
+          ? formatBytes(origSize) + ' → ' + formatBytes(newSize) + ' (hemat ' + pct + '%)'
+          : formatBytes(origSize) + ' → ' + formatBytes(newSize);
+
+      if (overwriteDrive && compressSourceItem.source === 'drive') {
+        progressEl.textContent = 'Menyimpan ke Google Drive...';
+        const b64 = uint8ToBase64(result.pdfBytes);
+        await window.BerKalaApi.callApi('overwriteFileContent', {
+          fileId: compressSourceItem.fileId,
+          base64Data: b64,
+          mimeType: 'application/pdf'
+        });
+        compressSourceItem.size = newSize;
+        syncCompressSourceUi();
+        progressEl.textContent = 'Tersimpan di Drive! ' + savingMsg;
+        window.BerKalaApp.showToast('PDF dikompres & disimpan ke Drive (' + savingMsg + ').');
+        return;
+      }
+
+      const baseName = (compressSourceItem.name || 'dokumen').replace(/\.pdf$/i, '') || 'dokumen';
+      const outName = baseName + '-kompres.pdf';
+      const blob = new Blob([result.pdfBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = outName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 15000);
+
+      progressEl.textContent = 'Selesai! ' + result.pageCount + ' halaman • ' + savingMsg;
+      window.BerKalaApp.showToast('PDF kompres diunduh (' + savingMsg + ').');
+    } catch (err) {
+      progressEl.textContent = err.message || 'Gagal mengompres PDF.';
+      window.BerKalaApp.showToast(err.message || 'Gagal mengompres PDF.', true);
+    } finally {
+      syncCompressSourceUi();
     }
   }
 
@@ -681,13 +997,47 @@
       });
     }
 
-    document.getElementById('btn-pdf-pick-drive').addEventListener('click', openDrivePickerModal);
+    document.getElementById('btn-pdf-mode-merge').addEventListener('click', () => setPdfEditorMode('merge'));
+    document.getElementById('btn-pdf-mode-compress').addEventListener('click', () => setPdfEditorMode('compress'));
+    document.getElementById('btn-pdf-pick-drive').addEventListener('click', () => openDrivePickerModal('merge'));
+    document.getElementById('btn-pdf-compress-pick-drive').addEventListener('click', () => openDrivePickerModal('compress'));
     document.getElementById('btn-pdf-tool-clear').addEventListener('click', clearQueue);
     document.getElementById('btn-pdf-tool-generate').addEventListener('click', generateMergedPdf);
     document.getElementById('btn-pdf-drive-confirm').addEventListener('click', confirmDrivePickerSelection);
     document.getElementById('btn-pdf-drive-back').addEventListener('click', () => {
       loadDrivePickerFolder(drivePickerParentId || '');
     });
+
+    const compressInput = document.getElementById('pdf-compress-file-input');
+    const compressDropzone = document.getElementById('pdf-compress-dropzone');
+    if (compressInput) {
+      compressInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          selectLocalPdfForCompress(e.target.files[0]);
+        }
+        compressInput.value = '';
+      });
+    }
+    if (compressDropzone) {
+      compressDropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        compressDropzone.classList.add('dragover');
+      });
+      compressDropzone.addEventListener('dragleave', () => compressDropzone.classList.remove('dragover'));
+      compressDropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        compressDropzone.classList.remove('dragover');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          selectLocalPdfForCompress(e.dataTransfer.files[0]);
+        }
+      });
+    }
+    document.getElementById('btn-pdf-compress-clear').addEventListener('click', () => {
+      compressSourceItem = null;
+      syncCompressSourceUi();
+    });
+    document.getElementById('btn-pdf-compress-run').addEventListener('click', () => runPdfCompression(false));
+    document.getElementById('btn-pdf-compress-overwrite').addEventListener('click', () => runPdfCompression(true));
 
     const driveSearch = document.getElementById('pdf-drive-search-input');
     driveSearch.addEventListener('input', () => {
