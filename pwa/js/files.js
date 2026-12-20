@@ -1130,8 +1130,43 @@
     }
   }
 
+  let previewRotation = 0;
+
+  function applyPreviewRotation() {
+    const img = document.querySelector('#preview-container img');
+    const angleEl = document.getElementById('preview-rotate-angle');
+    const deg = ((previewRotation % 360) + 360) % 360;
+    if (angleEl) {
+      angleEl.textContent = deg + '°';
+    }
+    if (!img) return;
+
+    const isSideways = deg === 90 || deg === 270;
+    const container = document.getElementById('preview-container');
+    if (isSideways && container) {
+      const boxWidth = container.clientWidth || window.innerWidth - 48;
+      const boxHeight = Math.round(window.innerHeight * 0.6);
+      img.style.maxWidth = boxHeight + 'px';
+      img.style.maxHeight = boxWidth + 'px';
+      container.style.minHeight = Math.min(boxWidth, boxHeight) + 'px';
+    } else {
+      img.style.maxWidth = '100%';
+      img.style.maxHeight = '60dvh';
+      if (container) {
+        container.style.minHeight = '200px';
+      }
+    }
+    img.style.transform = deg === 0 ? '' : 'rotate(' + deg + 'deg)';
+  }
+
+  function rotatePreview(delta) {
+    previewRotation = (previewRotation + delta + 360) % 360;
+    applyPreviewRotation();
+  }
+
   async function openPreviewModal(file) {
     revokePreviewUrl();
+    previewRotation = 0;
     state.activePreviewMeta = file;
 
     document.getElementById('modal-preview-title').textContent = file.name;
@@ -1140,6 +1175,12 @@
     if (ocrBtn) {
       ocrBtn.hidden = !isOcrSupportedFile(file);
     }
+    const imgControls = document.getElementById('preview-image-controls');
+    if (imgControls) {
+      imgControls.hidden = true;
+    }
+    document.getElementById('preview-rotate-angle').textContent = '0°';
+    document.getElementById('preview-container').style.minHeight = '200px';
     document.getElementById('preview-container').innerHTML = '';
     document.getElementById('preview-loading').hidden = false;
     window.BerKalaApp.openModal('modal-preview');
@@ -1159,6 +1200,10 @@
         img.src = blobUrl;
         img.alt = data.name;
         container.appendChild(img);
+        if (imgControls) {
+          imgControls.hidden = false;
+        }
+        applyPreviewRotation();
       } else if (data.mimeType === 'application/pdf') {
         const frame = document.createElement('iframe');
         frame.src = blobUrl;
@@ -1345,6 +1390,9 @@
         openOcrModal(state.activePreviewMeta);
       }
     });
+
+    document.getElementById('btn-preview-rotate-left').addEventListener('click', () => rotatePreview(-90));
+    document.getElementById('btn-preview-rotate-right').addEventListener('click', () => rotatePreview(90));
 
     document.getElementById('btn-ocr-copy').addEventListener('click', copyOcrText);
     document.getElementById('btn-ocr-retry').addEventListener('click', () => {
