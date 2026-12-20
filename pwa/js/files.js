@@ -21,6 +21,8 @@
     activeTag: '',
     viewMode: localStorage.getItem(FILES_VIEW_KEY) === 'grid' ? 'grid' : 'list',
     selectedUploadFiles: [],
+    selectMode: false,
+    selectedFiles: new Map(),
     activePreviewBlobUrl: '',
     activePreviewMeta: null
   };
@@ -609,13 +611,33 @@
 
   function renderFileCardElement(file, previewMap) {
     const card = document.createElement('article');
-    card.className = 'file-card';
+    const isSelected = state.selectMode && state.selectedFiles.has(file.id);
+    card.className = isSelected ? 'file-card is-selected' : 'file-card';
+
+    if (state.selectMode) {
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.className = 'file-card-select-check';
+      check.checked = isSelected;
+      check.setAttribute('aria-label', 'Pilih ' + file.name);
+      check.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleFileSelection(file);
+      });
+      card.appendChild(check);
+    }
 
     const previewBtn = document.createElement('button');
     previewBtn.type = 'button';
     previewBtn.className = 'file-card-preview';
-    previewBtn.setAttribute('aria-label', 'Pratinjau ' + file.name);
-    previewBtn.addEventListener('click', () => openPreviewModal(file));
+    previewBtn.setAttribute('aria-label', (state.selectMode ? 'Pilih ' : 'Pratinjau ') + file.name);
+    previewBtn.addEventListener('click', () => {
+      if (state.selectMode) {
+        toggleFileSelection(file);
+      } else {
+        openPreviewModal(file);
+      }
+    });
     previewMap.set(file.id, previewBtn);
 
     if (thumbnailCache.has(file.id)) {
@@ -636,7 +658,13 @@
     nameBtn.className = 'file-card-name';
     nameBtn.textContent = file.name;
     nameBtn.title = file.name;
-    nameBtn.addEventListener('click', () => openPreviewModal(file));
+    nameBtn.addEventListener('click', () => {
+      if (state.selectMode) {
+        toggleFileSelection(file);
+      } else {
+        openPreviewModal(file);
+      }
+    });
 
     const sub = document.createElement('div');
     sub.className = 'file-card-sub';
@@ -658,10 +686,24 @@
 
   function renderFileRowElement(file) {
     const row = document.createElement('div');
-    row.className = 'file-row';
+    const isSelected = state.selectMode && state.selectedFiles.has(file.id);
+    row.className = isSelected ? 'file-row is-selected' : 'file-row';
 
     const main = document.createElement('div');
     main.className = 'file-main';
+
+    if (state.selectMode) {
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.className = 'file-select-checkbox';
+      check.checked = isSelected;
+      check.setAttribute('aria-label', 'Pilih ' + file.name);
+      check.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleFileSelection(file);
+      });
+      main.appendChild(check);
+    }
 
     const badge = document.createElement('span');
     badge.className = 'file-badge';
@@ -674,7 +716,13 @@
     nameBtn.type = 'button';
     nameBtn.className = 'file-name-btn';
     nameBtn.textContent = file.name;
-    nameBtn.addEventListener('click', () => openPreviewModal(file));
+    nameBtn.addEventListener('click', () => {
+      if (state.selectMode) {
+        toggleFileSelection(file);
+      } else {
+        openPreviewModal(file);
+      }
+    });
 
     const sub = document.createElement('div');
     sub.className = 'file-sub';
@@ -2080,10 +2128,329 @@
     }
   }
 
+  /* ---- Pilih Banyak & Gabung ke PDF ---- */
+  let exportPdfOrder = [];
+  let pdfLibPromise = null;
+
+  function ensurePdfLibLoaded() {
+    if (window.PDFLib) {
+      return Promise.resolve(window.PDFLib);
+    }
+    if (pdfLibPromise) {
+      return pdfLibPromise;
+    }
+    pdfLibPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
+      script.async = true;
+      script.onload = () => {
+        if (window.PDFLib) {
+          resolve(window.PDFLib);
+        } else {
+          reject(new Error('Library pdf-lib gagal dimuat.'));
+        }
+      };
+      script.onerror = () => {
+        pdfLibPromise = null;
+        reject(new Error('Gagal memuat library PDF dari CDN. Periksa koneksi internet.'));
+      };
+      document.head.appendChild(script);
+    });
+    return pdfLibPromise;
+  }
+
+  function syncSelectionBar() {
+    const bar = document.getElementById('files-selection-bar');
+    const toggleBtn = document.getElementById('btn-files-select-mode');
+    const countEl = document.getElementById('files-selection-count');
+    const exportBtn = document.getElementById('btn-selection-export-pdf');
+    const count = state.selectedFiles.size;
+
+    if (toggleBtn) {
+      toggleBtn.textContent = state.selectMode ? 'Selesai' : 'Pilih';
+      toggleBtn.classList.toggle('btn-primary', state.selectMode);
+      toggleBtn.classList.toggle('btn-secondary', !state.selectMode);
+    }
+    if (bar) {
+      bar.hidden = !state.selectMode;
+    }
+    if (countEl) {
+      countEl.textContent = count + ' berkas dipilih';
+    }
+    if (exportBtn) {
+      exportBtn.disabled = count === 0;
+    }
+  }
+
+  function setSelectMode(enabled) {
+    state.selectMode = Boolean(enabled);
+    if (!state.selectMode) {
+      state.selectedFiles.clear();
+    }
+    syncSelectionBar();
+    renderDriveItems();
+  }
+
+  function toggleFileSelection(file) {
+    if (!file) return;
+    if (state.selectedFiles.has(file.id)) {
+      state.selectedFiles.delete(file.id);
+    } else {
+      if (!isOcrSupportedFile(file)) {
+        window.BerKalaApp.showToast('Hanya berkas gambar dan PDF yang dapat digabung ke PDF.', true);
+        return;
+      }
+      state.selectedFiles.set(file.id, file);
+    }
+    syncSelectionBar();
+    renderDriveItems();
+  }
+
+  function selectAllVisibleFiles() {
+    const targetTag = state.activeTag ? state.activeTag.toLowerCase() : '';
+    const list = (state.files || []).filter((f) => {
+      if (!isOcrSupportedFile(f)) return false;
+      if (!targetTag) return true;
+      return (f.tags || []).some((t) => t.toLowerCase() === targetTag);
+    });
+    if (list.length === 0) {
+      window.BerKalaApp.showToast('Tidak ada berkas gambar atau PDF untuk dipilih.', true);
+      return;
+    }
+    list.forEach((f) => state.selectedFiles.set(f.id, f));
+    syncSelectionBar();
+    renderDriveItems();
+  }
+
+  function renderExportPdfOrderList() {
+    const wrap = document.getElementById('export-pdf-list');
+    const submitBtn = document.getElementById('btn-submit-export-pdf');
+    wrap.innerHTML = '';
+
+    exportPdfOrder.forEach((file, idx) => {
+      const row = document.createElement('div');
+      row.className = 'export-pdf-item';
+
+      const num = document.createElement('span');
+      num.className = 'upload-selected-item-size';
+      num.textContent = idx + 1 + '.';
+
+      const name = document.createElement('span');
+      name.className = 'export-pdf-item-name';
+      name.textContent = file.name;
+      name.title = file.name;
+
+      const actions = document.createElement('div');
+      actions.className = 'export-pdf-item-actions';
+
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'export-pdf-mini-btn';
+      upBtn.textContent = '↑';
+      upBtn.disabled = idx === 0;
+      upBtn.addEventListener('click', () => {
+        const tmp = exportPdfOrder[idx - 1];
+        exportPdfOrder[idx - 1] = exportPdfOrder[idx];
+        exportPdfOrder[idx] = tmp;
+        renderExportPdfOrderList();
+      });
+
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = 'export-pdf-mini-btn';
+      downBtn.textContent = '↓';
+      downBtn.disabled = idx === exportPdfOrder.length - 1;
+      downBtn.addEventListener('click', () => {
+        const tmp = exportPdfOrder[idx + 1];
+        exportPdfOrder[idx + 1] = exportPdfOrder[idx];
+        exportPdfOrder[idx] = tmp;
+        renderExportPdfOrderList();
+      });
+
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.className = 'export-pdf-mini-btn';
+      rmBtn.textContent = '×';
+      rmBtn.addEventListener('click', () => {
+        const removed = exportPdfOrder.splice(idx, 1)[0];
+        if (removed) state.selectedFiles.delete(removed.id);
+        syncSelectionBar();
+        renderExportPdfOrderList();
+      });
+
+      actions.append(upBtn, downBtn, rmBtn);
+      row.append(num, name, actions);
+      wrap.appendChild(row);
+    });
+
+    submitBtn.disabled = exportPdfOrder.length === 0;
+  }
+
+  function openExportPdfModal() {
+    exportPdfOrder = Array.from(state.selectedFiles.values());
+    if (exportPdfOrder.length === 0) {
+      window.BerKalaApp.showToast('Pilih minimal 1 berkas gambar atau PDF.', true);
+      return;
+    }
+    const baseFolder = slugifyFolderName(state.currentFolderName || 'berkala');
+    document.getElementById('export-pdf-name').value = baseFolder + '-gabungan.pdf';
+    const progressEl = document.getElementById('export-pdf-progress');
+    progressEl.hidden = true;
+    progressEl.textContent = '';
+    renderExportPdfOrderList();
+    window.BerKalaApp.openModal('modal-export-pdf');
+  }
+
+  function base64ToUint8Array(base64) {
+    const bin = atob(base64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return bytes;
+  }
+
+  function blobToJpegBytes(blob) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth || img.width;
+          canvas.height = img.naturalHeight || img.height;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0);
+          canvas.toBlob(
+            async (jpgBlob) => {
+              URL.revokeObjectURL(url);
+              if (!jpgBlob) {
+                reject(new Error('Gagal mengonversi gambar ke JPEG.'));
+                return;
+              }
+              const buf = await jpgBlob.arrayBuffer();
+              resolve(new Uint8Array(buf));
+            },
+            'image/jpeg',
+            0.9
+          );
+        } catch (err) {
+          URL.revokeObjectURL(url);
+          reject(err);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Gagal membaca gambar.'));
+      };
+      img.src = url;
+    });
+  }
+
+  async function submitExportPdf(e) {
+    e.preventDefault();
+    if (exportPdfOrder.length === 0) return;
+
+    let outName = document.getElementById('export-pdf-name').value.trim() || 'gabungan-berkala.pdf';
+    if (!/\.pdf$/i.test(outName)) {
+      outName += '.pdf';
+    }
+    const layout = document.getElementById('export-pdf-layout').value;
+    const progressEl = document.getElementById('export-pdf-progress');
+    const submitBtn = document.getElementById('btn-submit-export-pdf');
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Memproses...';
+    progressEl.hidden = false;
+    progressEl.textContent = 'Memuat generator PDF...';
+
+    try {
+      const PDFLib = await ensurePdfLibLoaded();
+      const outDoc = await PDFLib.PDFDocument.create();
+
+      for (let i = 0; i < exportPdfOrder.length; i++) {
+        const file = exportPdfOrder[i];
+        progressEl.textContent =
+          'Mengunduh & menggabung (' + (i + 1) + '/' + exportPdfOrder.length + '): ' + file.name;
+
+        const data = await window.BerKalaApi.callApi('downloadFile', { fileId: file.id });
+        const mime = String(data.mimeType || '').toLowerCase();
+
+        if (mime === 'application/pdf' || /\.pdf$/i.test(data.name || '')) {
+          const pdfBytes = base64ToUint8Array(data.base64);
+          const srcDoc = await PDFLib.PDFDocument.load(pdfBytes);
+          const pages = await outDoc.copyPages(srcDoc, srcDoc.getPageIndices());
+          pages.forEach((p) => outDoc.addPage(p));
+        } else {
+          let embeddedImg;
+          if (mime === 'image/jpeg' || mime === 'image/jpg') {
+            embeddedImg = await outDoc.embedJpg(base64ToUint8Array(data.base64));
+          } else if (mime === 'image/png') {
+            embeddedImg = await outDoc.embedPng(base64ToUint8Array(data.base64));
+          } else {
+            const rawBlob = base64ToBlob(data.base64, mime || 'image/jpeg');
+            const jpgBytes = await blobToJpegBytes(rawBlob);
+            embeddedImg = await outDoc.embedJpg(jpgBytes);
+          }
+
+          const imgW = embeddedImg.width;
+          const imgH = embeddedImg.height;
+          if (layout === 'fit') {
+            const page = outDoc.addPage([imgW, imgH]);
+            page.drawImage(embeddedImg, { x: 0, y: 0, width: imgW, height: imgH });
+          } else {
+            const isLandscape = imgW > imgH;
+            const pageW = isLandscape ? 841.89 : 595.28;
+            const pageH = isLandscape ? 595.28 : 841.89;
+            const margin = 20;
+            const maxW = pageW - margin * 2;
+            const maxH = pageH - margin * 2;
+            const scale = Math.min(maxW / imgW, maxH / imgH);
+            const drawW = imgW * scale;
+            const drawH = imgH * scale;
+            const page = outDoc.addPage([pageW, pageH]);
+            page.drawImage(embeddedImg, {
+              x: (pageW - drawW) / 2,
+              y: (pageH - drawH) / 2,
+              width: drawW,
+              height: drawH
+            });
+          }
+        }
+      }
+
+      progressEl.textContent = 'Menyimpan file PDF...';
+      const pdfBytes = await outDoc.save();
+      const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      triggerBlobDownload(url, outName);
+      setTimeout(() => URL.revokeObjectURL(url), 15000);
+
+      window.BerKalaApp.closeModal();
+      window.BerKalaApp.showToast(
+        'PDF berhasil dibuat (' + outDoc.getPageCount() + ' halaman): ' + outName
+      );
+      setSelectMode(false);
+    } catch (err) {
+      progressEl.textContent = err.message || 'Gagal membuat PDF.';
+      window.BerKalaApp.showToast(err.message || 'Gagal membuat PDF.', true);
+    } finally {
+      submitBtn.disabled = exportPdfOrder.length === 0;
+      submitBtn.textContent = 'Buat & Unduh PDF';
+    }
+  }
+
   function bindEvents() {
     syncViewToggleUi();
     document.getElementById('btn-files-view-list').addEventListener('click', () => setViewMode('list'));
     document.getElementById('btn-files-view-grid').addEventListener('click', () => setViewMode('grid'));
+    document.getElementById('btn-files-select-mode').addEventListener('click', () => setSelectMode(!state.selectMode));
+    document.getElementById('btn-selection-select-all').addEventListener('click', selectAllVisibleFiles);
+    document.getElementById('btn-selection-cancel').addEventListener('click', () => setSelectMode(false));
+    document.getElementById('btn-selection-export-pdf').addEventListener('click', openExportPdfModal);
+    document.getElementById('form-export-pdf').addEventListener('submit', submitExportPdf);
     document.getElementById('btn-files-retry').addEventListener('click', reloadCurrent);
     document.getElementById('btn-back-parent').addEventListener('click', () => {
       state.activeTag = '';

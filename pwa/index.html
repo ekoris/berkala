@@ -266,28 +266,40 @@
             <div id="drive-files-section" class="drive-section" hidden>
               <div class="section-heading-row">
                 <h2 class="section-heading">Berkas</h2>
-                <div class="view-toggle" role="group" aria-label="Tampilan berkas">
-                  <button id="btn-files-view-list" type="button" class="view-toggle-btn active" data-files-view="list" aria-pressed="true" aria-label="Tampilan Daftar" title="Tampilan Daftar">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <line x1="8" y1="6" x2="21" y2="6"/>
-                      <line x1="8" y1="12" x2="21" y2="12"/>
-                      <line x1="8" y1="18" x2="21" y2="18"/>
-                      <circle cx="4" cy="6" r="1"/>
-                      <circle cx="4" cy="12" r="1"/>
-                      <circle cx="4" cy="18" r="1"/>
-                    </svg>
-                  </button>
-                  <button id="btn-files-view-grid" type="button" class="view-toggle-btn" data-files-view="grid" aria-pressed="false" aria-label="Tampilan Grid" title="Tampilan Grid">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <rect x="3" y="3" width="7" height="7" rx="1"/>
-                      <rect x="14" y="3" width="7" height="7" rx="1"/>
-                      <rect x="3" y="14" width="7" height="7" rx="1"/>
-                      <rect x="14" y="14" width="7" height="7" rx="1"/>
-                    </svg>
-                  </button>
+                <div class="section-heading-actions">
+                  <button id="btn-files-select-mode" type="button" class="btn btn-secondary btn-sm">Pilih</button>
+                  <div class="view-toggle" role="group" aria-label="Tampilan berkas">
+                    <button id="btn-files-view-list" type="button" class="view-toggle-btn active" data-files-view="list" aria-pressed="true" aria-label="Tampilan Daftar" title="Tampilan Daftar">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="8" y1="6" x2="21" y2="6"/>
+                        <line x1="8" y1="12" x2="21" y2="12"/>
+                        <line x1="8" y1="18" x2="21" y2="18"/>
+                        <circle cx="4" cy="6" r="1"/>
+                        <circle cx="4" cy="12" r="1"/>
+                        <circle cx="4" cy="18" r="1"/>
+                      </svg>
+                    </button>
+                    <button id="btn-files-view-grid" type="button" class="view-toggle-btn" data-files-view="grid" aria-pressed="false" aria-label="Tampilan Grid" title="Tampilan Grid">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7" rx="1"/>
+                        <rect x="14" y="3" width="7" height="7" rx="1"/>
+                        <rect x="3" y="14" width="7" height="7" rx="1"/>
+                        <rect x="14" y="14" width="7" height="7" rx="1"/>
+                      </svg>
+                    </button>
+                  </div>
                 </div>
               </div>
               <div id="files-list" class="files-list"></div>
+            </div>
+          </div>
+
+          <div id="files-selection-bar" class="files-selection-bar" hidden>
+            <span id="files-selection-count" class="files-selection-count">0 berkas dipilih</span>
+            <div class="files-selection-actions">
+              <button id="btn-selection-select-all" type="button" class="btn btn-secondary btn-sm">Semua</button>
+              <button id="btn-selection-cancel" type="button" class="btn btn-secondary btn-sm">Batal</button>
+              <button id="btn-selection-export-pdf" type="button" class="btn btn-primary btn-sm" disabled>Gabung PDF</button>
             </div>
           </div>
         </section>
@@ -926,6 +938,36 @@
         <a id="preview-drive-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Buka di Google Drive</a>
         <button id="btn-preview-download" type="button" class="btn btn-primary">Unduh Berkas</button>
       </div>
+    </div>
+
+    <!-- Modal: Gabung Berkas ke PDF -->
+    <div id="modal-export-pdf" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-export-pdf-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-export-pdf-title" class="modal-title">Gabung ke PDF</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <form id="form-export-pdf" class="modal-body stack-form">
+        <div class="field">
+          <label for="export-pdf-name">Nama File PDF</label>
+          <input id="export-pdf-name" type="text" required placeholder="Contoh: dokumen-keluarga.pdf">
+        </div>
+        <div class="field">
+          <label for="export-pdf-layout">Ukuran Halaman (untuk Gambar)</label>
+          <select id="export-pdf-layout">
+            <option value="a4" selected>A4 (otomatis portrait / landscape)</option>
+            <option value="fit">Ikuti ukuran asli gambar</option>
+          </select>
+        </div>
+        <div class="field">
+          <span class="field-label">Urutan Halaman</span>
+          <div id="export-pdf-list" class="export-pdf-list"></div>
+        </div>
+        <p id="export-pdf-progress" class="muted-note" hidden></p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+          <button id="btn-submit-export-pdf" type="submit" class="btn btn-primary">Buat &amp; Unduh PDF</button>
+        </div>
+      </form>
     </div>
 
     <!-- Modal: Unduh Berkas (Kompres) -->
