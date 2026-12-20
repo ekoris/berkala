@@ -6,6 +6,8 @@
 var BILL_REMINDER_CONFIG_KEY = 'BILL_REMINDER_CONFIG';
 var DEFAULT_WA_BASE_URL = 'https://service-wa.lingkara.my.id';
 var REMINDER_HANDLER_NAME = 'runDailyBillReminder';
+var BROADCAST_DELAY_MIN_MS = 20000;
+var BROADCAST_DELAY_MAX_MS = 25000;
 
 function getDefaultReminderConfig_() {
   return {
@@ -103,6 +105,15 @@ function syncReminderTrigger_(cfg) {
   }
 }
 
+function getRandomDelayMs_(minMs, maxMs) {
+  var min = Number(minMs) || 0;
+  var max = Number(maxMs) || min;
+  if (max <= min) {
+    return min;
+  }
+  return Math.floor(min + Math.random() * (max - min + 1));
+}
+
 function sendWaMessage_(waBaseUrl, targetType, target, message) {
   var baseUrl = String(waBaseUrl || DEFAULT_WA_BASE_URL).trim().replace(/\/+$/, '');
   var cleanTarget = String(target || '').trim();
@@ -138,7 +149,10 @@ function sendWaMessage_(waBaseUrl, targetType, target, message) {
   }
 
   var textUrl = baseUrl + '/api/send/text';
-  phones.forEach(function (phone) {
+  phones.forEach(function (phone, idx) {
+    if (idx > 0) {
+      Utilities.sleep(getRandomDelayMs_(BROADCAST_DELAY_MIN_MS, BROADCAST_DELAY_MAX_MS));
+    }
     var res = UrlFetchApp.fetch(textUrl, {
       method: 'post',
       contentType: 'application/json',
@@ -150,6 +164,23 @@ function sendWaMessage_(waBaseUrl, targetType, target, message) {
     });
     parseWaResponse_(res);
   });
+}
+
+function sendWaMessagesWithDelay_(waBaseUrl, targetType, target, messages, delayMinMs, delayMaxMs) {
+  var list = (Array.isArray(messages) ? messages : [messages]).filter(function (msg) {
+    return String(msg || '').trim() !== '';
+  });
+  var minDelay = delayMinMs !== undefined ? delayMinMs : BROADCAST_DELAY_MIN_MS;
+  var maxDelay = delayMaxMs !== undefined ? delayMaxMs : BROADCAST_DELAY_MAX_MS;
+
+  list.forEach(function (msg, idx) {
+    if (idx > 0) {
+      Utilities.sleep(getRandomDelayMs_(minDelay, maxDelay));
+    }
+    sendWaMessage_(waBaseUrl, targetType, target, msg);
+  });
+
+  return list.length;
 }
 
 function parseWaResponse_(res) {
@@ -263,7 +294,7 @@ function appendGroupedByPaymentMethodLines_(lines, entries, useActualAmount) {
   });
 }
 
-function buildMonthlyBroadcastMessage_(period, isTest) {
+function buildMonthlyBroadcastMessages_(period, isTest) {
   var data = getMonthlyBills(period);
   var items = data.items || [];
   var mamaItems = [];
@@ -276,6 +307,7 @@ function buildMonthlyBroadcastMessage_(period, isTest) {
   var mamaCash = 0;
   var mamaOnline = 0;
   var ayahCash = 0;
+  var ayahOnline = 0;
 
   items.forEach(function (item) {
     var amt = Number(item.paid ? item.actualAmount : item.estimatedAmount) || 0;
@@ -291,52 +323,92 @@ function buildMonthlyBroadcastMessage_(period, isTest) {
       ayahItems.push({ item: item, amt: amt, method: method });
       ayahTotal += amt;
       if (method === 'cash') ayahCash += amt;
+      else if (method === 'online') ayahOnline += amt;
     } else {
       otherItems.push({ item: item, amt: amt, method: method });
       otherTotal += amt;
     }
   });
 
+  var prefix = isTest ? '[TES] ' : '';
+  var monthName = formatIndonesianMonthName_(period);
   var income = Number(data.summary.income) || 0;
   var expense = Number(data.summary.grandTotal) || 0;
   var sisa = income - expense;
   var ambilCash = mamaCash + ayahCash;
   var transferMama = sisa + mamaOnline;
 
-  var lines = [];
-  lines.push((isTest ? '[TES] ' : '') + 'Daftar Kebutuhan Bulan ' + formatIndonesianMonthName_(period));
-  lines.push('=================================');
-  lines.push('Uang Masuk        : ' + formatRupiahDot_(income));
-  lines.push('Uang Keluar       : ' + formatRupiahDot_(expense));
-  lines.push('Sisa              : ' + formatRupiahDot_(sisa));
-  lines.push('Ambil cash        : ' + formatRupiahDot_(ambilCash));
-  lines.push('Transfer Mama     : ' + formatRupiahDot_(transferMama));
-  lines.push('=================================');
+  // 1. Pesan Ringkasan (Summary)
+  var summaryLines = [];
+  summaryLines.push(prefix + 'Ringkasan Kebutuhan Bulan ' + monthName);
+  summaryLines.push('=================================');
+  summaryLines.push('Uang Masuk        : ' + formatRupiahDot_(income));
+  summaryLines.push('Uang Keluar       : ' + formatRupiahDot_(expense));
+  summaryLines.push('Sisa              : ' + formatRupiahDot_(sisa));
+  summaryLines.push('Ambil cash        : ' + formatRupiahDot_(ambilCash));
+  summaryLines.push('Transfer Mama     : ' + formatRupiahDot_(transferMama));
+  summaryLines.push('=================================');
+  summaryLines.push('Total Mama        : ' + formatRupiahDot_(mamaTotal));
+  summaryLines.push('Total Ayah        : ' + formatRupiahDot_(ayahTotal));
+  if (otherItems.length > 0) {
+    summaryLines.push('Total Lainnya     : ' + formatRupiahDot_(otherTotal));
+  }
 
-  lines.push('1. Mama - total ' + formatRupiahDot_(mamaTotal));
-  mamaItems.forEach(function (entry) {
-    var suffix = entry.method ? ' (' + entry.method + ')' : '';
-    lines.push('- ' + entry.item.name + ' - ' + formatRupiahDot_(entry.amt) + suffix);
-  });
+  // 2. Pesan Tagihan untuk Mama
+  var mamaLines = [];
+  mamaLines.push(prefix + 'Tagihan untuk Mama - Bulan ' + monthName);
+  mamaLines.push('=================================');
+  if (mamaItems.length === 0) {
+    mamaLines.push('- Tidak ada tagihan untuk Mama.');
+  } else {
+    mamaItems.forEach(function (entry) {
+      var suffix = entry.method ? ' (' + entry.method + ')' : '';
+      mamaLines.push('- ' + entry.item.name + ' - ' + formatRupiahDot_(entry.amt) + suffix);
+    });
+  }
+  mamaLines.push('---------------------------------');
+  mamaLines.push('Total Mama        : ' + formatRupiahDot_(mamaTotal));
+  mamaLines.push('Cash              : ' + formatRupiahDot_(mamaCash));
+  mamaLines.push('Online            : ' + formatRupiahDot_(mamaOnline));
 
-  lines.push('2. Ayah - total ' + formatRupiahDot_(ayahTotal));
-  ayahItems.forEach(function (entry) {
-    var suffix = entry.method ? ' (' + entry.method + ')' : '';
-    lines.push('- ' + entry.item.name + ' - ' + formatRupiahDot_(entry.amt) + suffix);
-  });
+  // 3. Pesan Tagihan untuk Ayah
+  var ayahLines = [];
+  ayahLines.push(prefix + 'Tagihan untuk Ayah - Bulan ' + monthName);
+  ayahLines.push('=================================');
+  if (ayahItems.length === 0) {
+    ayahLines.push('- Tidak ada tagihan untuk Ayah.');
+  } else {
+    ayahItems.forEach(function (entry) {
+      var suffix = entry.method ? ' (' + entry.method + ')' : '';
+      ayahLines.push('- ' + entry.item.name + ' - ' + formatRupiahDot_(entry.amt) + suffix);
+    });
+  }
+  ayahLines.push('---------------------------------');
+  ayahLines.push('Total Ayah        : ' + formatRupiahDot_(ayahTotal));
+  ayahLines.push('Cash              : ' + formatRupiahDot_(ayahCash));
+  ayahLines.push('Online            : ' + formatRupiahDot_(ayahOnline));
 
   if (otherItems.length > 0) {
-    lines.push('3. Lainnya - total ' + formatRupiahDot_(otherTotal));
+    ayahLines.push('');
+    ayahLines.push('Lainnya - total ' + formatRupiahDot_(otherTotal));
     otherItems.forEach(function (entry) {
       var suffix = entry.method ? ' (' + entry.method + ')' : '';
-      lines.push('- ' + entry.item.name + ' - ' + formatRupiahDot_(entry.amt) + suffix);
+      ayahLines.push('- ' + entry.item.name + ' - ' + formatRupiahDot_(entry.amt) + suffix);
     });
   }
 
-  return lines.join('\n');
+  return [
+    summaryLines.join('\n'),
+    mamaLines.join('\n'),
+    ayahLines.join('\n')
+  ];
 }
 
-function buildBillReminderMessage_(cfg, isTest) {
+function buildMonthlyBroadcastMessage_(period, isTest) {
+  return buildMonthlyBroadcastMessages_(period, isTest).join('\n\n---\n\n');
+}
+
+function buildBillReminderMessages_(cfg, isTest) {
   var now = new Date();
   var tz = 'Asia/Jakarta';
   var period = Utilities.formatDate(now, tz, 'yyyy-MM');
@@ -350,7 +422,7 @@ function buildBillReminderMessage_(cfg, isTest) {
   var isMonthlyStart = todayDay === 1 && cfg.includeMonthlyStart && allItems.length > 0;
 
   if (isMonthlyStart && !isTest) {
-    return buildMonthlyBroadcastMessage_(period, false);
+    return buildMonthlyBroadcastMessages_(period, false);
   }
 
   var unpaidItems = allItems.filter(function (item) {
@@ -379,7 +451,7 @@ function buildBillReminderMessage_(cfg, isTest) {
   });
 
   if (alertEntries.length === 0 && !isTest) {
-    return '';
+    return [];
   }
 
   var lines = [];
@@ -430,7 +502,11 @@ function buildBillReminderMessage_(cfg, isTest) {
   }
 
   lines.push('Cek & centang di: https://ekoris.github.io/berkala/#/tagihan');
-  return lines.join('\n');
+  return [lines.join('\n')];
+}
+
+function buildBillReminderMessage_(cfg, isTest) {
+  return buildBillReminderMessages_(cfg, isTest).join('\n\n---\n\n');
 }
 
 /**
@@ -563,19 +639,29 @@ function testBillReminder(payload) {
 
   var currentPeriod = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM');
   var isMonthlyMode = p.mode === 'monthly_start';
-  var message = isMonthlyMode
-    ? buildMonthlyBroadcastMessage_(currentPeriod, true)
-    : buildBillReminderMessage_(effectiveCfg, true);
-  sendWaMessage_(effectiveCfg.waBaseUrl, effectiveCfg.targetType, effectiveCfg.target, message);
+  var messages = isMonthlyMode
+    ? buildMonthlyBroadcastMessages_(currentPeriod, true)
+    : buildBillReminderMessages_(effectiveCfg, true);
+  var sentCount = sendWaMessagesWithDelay_(
+    effectiveCfg.waBaseUrl,
+    effectiveCfg.targetType,
+    effectiveCfg.target,
+    messages,
+    BROADCAST_DELAY_MIN_MS,
+    BROADCAST_DELAY_MAX_MS
+  );
 
   cfg.lastResult =
-    (isMonthlyMode ? 'Tes broadcast awal bulan terkirim pada ' : 'Tes pengingat terkirim pada ') +
+    (isMonthlyMode
+      ? 'Tes broadcast awal bulan (' + sentCount + ' pesan) terkirim pada '
+      : 'Tes pengingat terkirim pada ') +
     new Date().toISOString();
   writeReminderConfig_(cfg);
 
   return {
     sent: true,
-    preview: message
+    messageCount: sentCount,
+    preview: messages.join('\n\n---\n\n')
   };
 }
 
@@ -594,17 +680,24 @@ function runDailyBillReminder() {
   }
 
   try {
-    var message = buildBillReminderMessage_(cfg, false);
-    if (!message) {
+    var messages = buildBillReminderMessages_(cfg, false);
+    if (!messages || messages.length === 0) {
       cfg.lastSentDate = todayStr;
       cfg.lastResult = todayStr + ': Tidak ada tagihan yang perlu diingatkan.';
       writeReminderConfig_(cfg);
       return;
     }
 
-    sendWaMessage_(cfg.waBaseUrl, cfg.targetType, cfg.target, message);
+    var sentCount = sendWaMessagesWithDelay_(
+      cfg.waBaseUrl,
+      cfg.targetType,
+      cfg.target,
+      messages,
+      BROADCAST_DELAY_MIN_MS,
+      BROADCAST_DELAY_MAX_MS
+    );
     cfg.lastSentDate = todayStr;
-    cfg.lastResult = todayStr + ': Pengingat WhatsApp terkirim.';
+    cfg.lastResult = todayStr + ': Pengingat WhatsApp terkirim (' + sentCount + ' pesan).';
     writeReminderConfig_(cfg);
   } catch (err) {
     cfg.lastResult = todayStr + ' (Gagal): ' + (err && err.message ? err.message : String(err));

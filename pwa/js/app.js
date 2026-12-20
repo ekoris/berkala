@@ -569,13 +569,14 @@
     document.getElementById('btn-test-monthly-broadcast').addEventListener('click', async () => {
       const btn = document.getElementById('btn-test-monthly-broadcast');
       btn.disabled = true;
-      btn.textContent = 'Mengirim...';
+      btn.textContent = 'Mengirim 3 pesan (~45 dtk)...';
       try {
-        await window.BerKalaApi.callApi(
+        const res = await window.BerKalaApi.callApi(
           'testBillReminder',
           Object.assign(readReminderFormPayload(), { mode: 'monthly_start' })
         );
-        showToast('Broadcast awal bulan (tes) berhasil dikirim ke WhatsApp.');
+        const count = res && res.messageCount ? res.messageCount : 3;
+        showToast(`Broadcast awal bulan (${count} pesan) berhasil dikirim ke WhatsApp.`);
         await loadReminderSettings();
       } catch (err) {
         showToast(err.message || 'Gagal mengirim broadcast awal bulan.', true);
