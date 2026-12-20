@@ -1570,6 +1570,77 @@
       }
     });
 
+    // Drag & drop langsung ke halaman Berkas
+    const viewFiles = document.getElementById('view-files');
+    const dropOverlay = document.getElementById('files-drop-overlay');
+    const dropTargetLabel = document.getElementById('files-drop-overlay-target');
+    let pageDragDepth = 0;
+
+    function hasDraggedFiles(e) {
+      if (!e || !e.dataTransfer || !e.dataTransfer.types) return false;
+      return Array.from(e.dataTransfer.types).includes('Files');
+    }
+
+    function isUploadModalOpen() {
+      const modal = document.getElementById('modal-upload');
+      return Boolean(modal && !modal.hidden);
+    }
+
+    function hideDropOverlay() {
+      pageDragDepth = 0;
+      if (dropOverlay) {
+        dropOverlay.hidden = true;
+      }
+    }
+
+    if (viewFiles && dropOverlay) {
+      viewFiles.addEventListener('dragenter', (e) => {
+        if (!hasDraggedFiles(e) || isUploadModalOpen()) return;
+        e.preventDefault();
+        pageDragDepth++;
+        if (dropTargetLabel) {
+          dropTargetLabel.textContent = 'Folder: ' + (state.currentFolderName || 'BerKala');
+        }
+        dropOverlay.hidden = false;
+      });
+
+      viewFiles.addEventListener('dragover', (e) => {
+        if (!hasDraggedFiles(e) || isUploadModalOpen()) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      });
+
+      viewFiles.addEventListener('dragleave', (e) => {
+        if (!hasDraggedFiles(e) || isUploadModalOpen()) return;
+        pageDragDepth = Math.max(0, pageDragDepth - 1);
+        if (pageDragDepth === 0) {
+          dropOverlay.hidden = true;
+        }
+      });
+
+      viewFiles.addEventListener('drop', (e) => {
+        if (!hasDraggedFiles(e) || isUploadModalOpen()) return;
+        e.preventDefault();
+        hideDropOverlay();
+        const droppedFile = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!droppedFile) return;
+        if (droppedFile.size > MAX_UPLOAD_BYTES) {
+          window.BerKalaApp.showToast('Ukuran berkas melebihi batas maksimal 15 MB.', true);
+          return;
+        }
+        openUploadModal();
+        handleSelectedUploadFile(droppedFile);
+        if (e.dataTransfer.files.length > 1) {
+          window.BerKalaApp.showToast(
+            'Berkas pertama dipilih. Unggah satu per satu ya.',
+            false
+          );
+        }
+      });
+
+      window.addEventListener('dragend', hideDropOverlay);
+    }
+
     document.getElementById('btn-preview-download').addEventListener('click', () => {
       if (state.activePreviewBlobUrl && state.activePreviewMeta) {
         triggerBlobDownload(state.activePreviewBlobUrl, state.activePreviewMeta.name);
