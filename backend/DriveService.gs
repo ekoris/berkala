@@ -715,3 +715,146 @@ function getFileThumbnails(fileIds) {
 
   return { thumbnails: result };
 }
+
+function isOcrSupportedMime_(mimeType, name) {
+  var mime = String(mimeType || '').toLowerCase();
+  if (mime.indexOf('image/') === 0 || mime === 'application/pdf') {
+    return true;
+  }
+  var cleanName = String(name || '').toLowerCase();
+  return /\.(pdf|png|jpe?g|webp|gif|bmp|tiff?)$/.test(cleanName);
+}
+
+/**
+ * Mengekstrak teks dari berkas gambar atau PDF menggunakan OCR Google Drive API v3.
+ * Salinan Google Doc sementara langsung dihapus permanen setelah teks diekspor.
+ * @param {string} fileId
+ * @param {boolean=} forceRefresh
+ */
+function extractFileOcr(fileId, forceRefresh) {
+  var ctx = getDriveContext_();
+  var file = DriveApp.getFileById(fileId);
+  assertFileInsideRoot_(file, ctx.rootId, ctx.sheetId);
+
+  var mimeType = file.getMimeType() || '';
+  var fileName = file.getName() || '';
+  if (!isOcrSupportedMime_(mimeType, fileName)) {
+    throw new Error('OCR hanya mendukung berkas gambar (JPG, PNG, WEBP, dll.) dan PDF.');
+  }
+
+  if (file.getSize() > MAX_FILE_SIZE_BYTES) {
+    throw new Error('Ukuran berkas melebihi batas maksimal 15 MB untuk OCR.');
+  }
+
+  var cache = CacheService.getScriptCache();
+  var cacheKey = 'berkala_ocr_v1_' + file.getId() + '_' + file.getLastUpdated().getTime();
+  if (!forceRefresh) {
+    var cachedText = cache.get(cacheKey);
+    if (cachedText !== null) {
+      return {
+        id: file.getId(),
+        name: fileName,
+        mimeType: mimeType,
+        text: cachedText,
+        charCount: cachedText.length,
+        cached: true
+      };
+    }
+  }
+
+  var token = ScriptApp.getOAuthToken();
+  var tempDocId = '';
+
+  try {
+    var copyRes = UrlFetchApp.fetch(
+      'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(file.getId()) + '/copy?fields=id',
+      {
+        method: 'post',
+        contentType: 'application/json',
+        headers: {
+          Authorization: 'Bearer ' + token
+        },
+        payload: JSON.stringify({
+          name: '[OCR_TEMP] ' + fileName,
+          mimeType: 'application/vnd.google-apps.document'
+        }),
+        muteHttpExceptions: true
+      }
+    );
+
+    var copyCode = copyRes.getResponseCode();
+    var copyBody = copyRes.getContentText() || '';
+    if (copyCode < 200 || copyCode >= 300) {
+      var copyErr = '';
+      try {
+        var parsedCopyErr = JSON.parse(copyBody);
+        copyErr = (parsedCopyErr.error && parsedCopyErr.error.message) || '';
+      } catch (e) {
+        copyErr = '';
+      }
+      throw new Error(
+        'Gagal menjalankan OCR Google Drive (HTTP ' +
+          copyCode +
+          (copyErr ? ': ' + copyErr : '') +
+          ').'
+      );
+    }
+
+    var copied = JSON.parse(copyBody);
+    tempDocId = String((copied && copied.id) || '').trim();
+    if (!tempDocId) {
+      throw new Error('Dokumen sementara OCR tidak berhasil dibuat.');
+    }
+
+    var exportRes = UrlFetchApp.fetch(
+      'https://www.googleapis.com/drive/v3/files/' +
+        encodeURIComponent(tempDocId) +
+        '/export?mimeType=text%2Fplain',
+      {
+        method: 'get',
+        headers: {
+          Authorization: 'Bearer ' + token
+        },
+        muteHttpExceptions: true
+      }
+    );
+
+    var exportCode = exportRes.getResponseCode();
+    if (exportCode < 200 || exportCode >= 300) {
+      throw new Error('Gagal mengekspor hasil teks OCR (HTTP ' + exportCode + ').');
+    }
+
+    var rawText = exportRes.getContentText('UTF-8') || '';
+    var cleanedText = rawText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trim();
+
+    if (cleanedText.length <= 90000) {
+      cache.put(cacheKey, cleanedText, 21600);
+    }
+
+    return {
+      id: file.getId(),
+      name: fileName,
+      mimeType: mimeType,
+      text: cleanedText,
+      charCount: cleanedText.length,
+      cached: false
+    };
+  } finally {
+    if (tempDocId) {
+      try {
+        UrlFetchApp.fetch(
+          'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(tempDocId),
+          {
+            method: 'delete',
+            headers: {
+              Authorization: 'Bearer ' + token
+            },
+            muteHttpExceptions: true
+          }
+        );
+      } catch (delErr) {
+        // Abaikan error pembersihan dokumen sementara
+      }
+    }
+  }
+}

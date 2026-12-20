@@ -1778,6 +1778,41 @@ textarea {
   white-space: pre-wrap;
 }
 
+.ocr-file-meta {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  word-break: break-word;
+}
+
+.ocr-file-meta strong {
+  color: var(--text);
+}
+
+.ocr-text-stats {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.ocr-result-textarea {
+  width: 100%;
+  min-height: 240px;
+  max-height: 55dvh;
+  resize: vertical;
+  padding: 12px 14px;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 /* Label Picker & Manager */
 .note-labels-picker {
   display: flex;

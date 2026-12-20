@@ -356,15 +356,29 @@
     renderDriveItems();
   }
 
+  function isOcrSupportedFile(file) {
+    if (!file) return false;
+    const mime = String(file.mimeType || '').toLowerCase();
+    if (mime.startsWith('image/') || mime === 'application/pdf') {
+      return true;
+    }
+    const name = String(file.name || '').toLowerCase();
+    return /\.(pdf|png|jpe?g|webp|gif|bmp|tiff?)$/.test(name);
+  }
+
   function openFileActions(file) {
-    openItemActions(file.name, [
-      { label: 'Buka / Pratinjau', onClick: () => openPreviewModal(file) },
+    const actions = [{ label: 'Buka / Pratinjau', onClick: () => openPreviewModal(file) }];
+    if (isOcrSupportedFile(file)) {
+      actions.push({ label: 'Baca Teks (OCR)', onClick: () => openOcrModal(file) });
+    }
+    actions.push(
       { label: 'Atur Tag', onClick: () => openFileTagsModal(file) },
       { label: 'Unduh Berkas', onClick: () => triggerDirectDownload(file) },
       { label: 'Ubah Nama', onClick: () => openRenameFileModal(file) },
       { label: 'Pindah Folder', onClick: () => openMoveModal('file', file) },
       { label: 'Hapus Berkas', danger: true, onClick: () => confirmDeleteFile(file) }
-    ]);
+    );
+    openItemActions(file.name, actions);
   }
 
   function createFilePlaceholder(file) {
@@ -1122,6 +1136,10 @@
 
     document.getElementById('modal-preview-title').textContent = file.name;
     document.getElementById('preview-drive-link').href = file.webViewLink || '#';
+    const ocrBtn = document.getElementById('btn-preview-ocr');
+    if (ocrBtn) {
+      ocrBtn.hidden = !isOcrSupportedFile(file);
+    }
     document.getElementById('preview-container').innerHTML = '';
     document.getElementById('preview-loading').hidden = false;
     window.BerKalaApp.openModal('modal-preview');
@@ -1193,6 +1211,88 @@
     }
   }
 
+  /* ---- Pembaca OCR (Gambar & PDF) ---- */
+  let activeOcrFile = null;
+
+  function setOcrViewState(mode, errorMsg) {
+    document.getElementById('ocr-loading').hidden = mode !== 'loading';
+    document.getElementById('ocr-error').hidden = mode !== 'error';
+    document.getElementById('ocr-result-wrap').hidden = mode !== 'result';
+    document.getElementById('btn-ocr-copy').disabled = mode !== 'result';
+    document.getElementById('btn-ocr-refresh').disabled = mode === 'loading';
+    if (mode === 'error' && errorMsg) {
+      document.getElementById('ocr-error-msg').textContent = errorMsg;
+    }
+  }
+
+  async function runOcrExtraction(file, forceRefresh) {
+    if (!file) return;
+    setOcrViewState('loading');
+    const statsEl = document.getElementById('ocr-text-stats');
+    statsEl.hidden = true;
+
+    try {
+      const data = await window.BerKalaApi.callApi('extractFileOcr', {
+        fileId: file.id,
+        forceRefresh: Boolean(forceRefresh)
+      });
+      const text = String((data && data.text) || '');
+      const textarea = document.getElementById('ocr-result-textarea');
+      textarea.value = text;
+
+      const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+      statsEl.textContent = text
+        ? '(' + words + ' kata • ' + text.length + ' karakter)'
+        : '(tidak ada teks terdeteksi)';
+      statsEl.hidden = false;
+
+      setOcrViewState('result');
+      document.getElementById('btn-ocr-copy').disabled = !text;
+    } catch (err) {
+      setOcrViewState('error', err.message || 'Gagal membaca teks OCR dari berkas.');
+    }
+  }
+
+  function openOcrModal(file) {
+    if (!file || !isOcrSupportedFile(file)) {
+      window.BerKalaApp.showToast('OCR hanya mendukung berkas gambar dan PDF.', true);
+      return;
+    }
+    activeOcrFile = file;
+    document.getElementById('ocr-file-name').textContent = file.name;
+    document.getElementById('ocr-result-textarea').value = '';
+    window.BerKalaApp.openModal('modal-ocr');
+    runOcrExtraction(file, false);
+  }
+
+  async function copyOcrText() {
+    const textarea = document.getElementById('ocr-result-textarea');
+    const text = textarea.value || '';
+    if (!text) {
+      window.BerKalaApp.showToast('Belum ada teks OCR untuk disalin.', true);
+      return;
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        textarea.focus();
+        textarea.select();
+        document.execCommand('copy');
+      }
+      window.BerKalaApp.showToast('Teks OCR berhasil disalin.');
+    } catch (err) {
+      try {
+        textarea.focus();
+        textarea.select();
+        document.execCommand('copy');
+        window.BerKalaApp.showToast('Teks OCR berhasil disalin.');
+      } catch (fallbackErr) {
+        window.BerKalaApp.showToast('Gagal menyalin teks. Pilih teks lalu salin manual.', true);
+      }
+    }
+  }
+
   function bindEvents() {
     syncViewToggleUi();
     document.getElementById('btn-files-view-list').addEventListener('click', () => setViewMode('list'));
@@ -1238,6 +1338,20 @@
       } else if (state.activePreviewMeta) {
         triggerDirectDownload(state.activePreviewMeta);
       }
+    });
+
+    document.getElementById('btn-preview-ocr').addEventListener('click', () => {
+      if (state.activePreviewMeta) {
+        openOcrModal(state.activePreviewMeta);
+      }
+    });
+
+    document.getElementById('btn-ocr-copy').addEventListener('click', copyOcrText);
+    document.getElementById('btn-ocr-retry').addEventListener('click', () => {
+      if (activeOcrFile) runOcrExtraction(activeOcrFile, true);
+    });
+    document.getElementById('btn-ocr-refresh').addEventListener('click', () => {
+      if (activeOcrFile) runOcrExtraction(activeOcrFile, true);
     });
 
     const searchInput = document.getElementById('files-search-input');

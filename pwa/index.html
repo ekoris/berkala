@@ -897,8 +897,36 @@
         <div id="preview-container" class="preview-container"></div>
       </div>
       <div class="modal-footer">
+        <button id="btn-preview-ocr" type="button" class="btn btn-secondary" hidden>Baca Teks (OCR)</button>
         <a id="preview-drive-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Buka di Google Drive</a>
         <button id="btn-preview-download" type="button" class="btn btn-primary">Unduh Berkas</button>
+      </div>
+    </div>
+
+    <!-- Modal: Pembaca OCR Berkas -->
+    <div id="modal-ocr" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="modal-ocr-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-ocr-title" class="modal-title">Baca Teks (OCR)</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <div class="modal-body stack-form">
+        <p class="ocr-file-meta">Berkas: <strong id="ocr-file-name"></strong> <span id="ocr-text-stats" class="ocr-text-stats" hidden></span></p>
+        <div id="ocr-loading" class="state-box" hidden>
+          <div class="spinner" aria-hidden="true"></div>
+          <p>Membaca teks dari berkas dengan OCR Google Drive...</p>
+        </div>
+        <div id="ocr-error" class="state-box" hidden>
+          <p id="ocr-error-msg" class="error-text">Gagal membaca teks OCR.</p>
+          <button id="btn-ocr-retry" type="button" class="btn btn-secondary btn-sm">Coba Lagi</button>
+        </div>
+        <div id="ocr-result-wrap" class="field" hidden>
+          <label for="ocr-result-textarea">Hasil Teks (bisa dipilih sebagian atau diedit sebelum disalin)</label>
+          <textarea id="ocr-result-textarea" class="ocr-result-textarea" rows="12" spellcheck="false" placeholder="Tidak ada teks yang terdeteksi dari berkas ini."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-ocr-refresh" type="button" class="btn btn-secondary">Baca Ulang</button>
+        <button id="btn-ocr-copy" type="button" class="btn btn-primary">Salin Semua</button>
       </div>
     </div>
 

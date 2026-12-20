@@ -122,6 +122,9 @@ function doPost(e) {
       case 'getFileThumbnails':
         data = getFileThumbnails(payload.fileIds || []);
         break;
+      case 'extractFileOcr':
+        data = extractFileOcr(payload.fileId, Boolean(payload.forceRefresh));
+        break;
 
       // Notes & Labels
       case 'listNotes':
