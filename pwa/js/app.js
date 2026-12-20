@@ -50,10 +50,31 @@
     '/settings': 'settings'
   };
 
+  function getFilesRouteSegments() {
+    const raw = (window.location.hash || '').replace(/^#/, '').trim().replace(/\/+$/, '');
+    if (!raw) return [];
+    const path = raw.startsWith('/') ? raw : '/' + raw;
+    const match = /^\/(?:berkas|files)(?:\/(.*))?$/i.exec(path);
+    if (!match || !match[1]) return [];
+    return match[1]
+      .split('/')
+      .map((s) => {
+        try {
+          return decodeURIComponent(s).trim();
+        } catch (err) {
+          return s.trim();
+        }
+      })
+      .filter(Boolean);
+  }
+
   function getTabFromHash() {
     const raw = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase().replace(/\/+$/, '');
     if (!raw) return 'files';
     const path = raw.startsWith('/') ? raw : '/' + raw;
+    if (/^\/(?:berkas|files)(?:\/.*)?$/i.test(path)) {
+      return 'files';
+    }
     return ROUTE_TO_TAB[path] || 'files';
   }
 
@@ -192,7 +213,9 @@
 
     if (!opts.skipHash) {
       const nextHash = '#' + TAB_ROUTES[targetTab];
-      if (window.location.hash !== nextHash) {
+      if (targetTab === 'files' && opts.preserveFilesHash && getTabFromHash() === 'files') {
+        // Pertahankan URL sub-folder saat inisialisasi deep link
+      } else if (window.location.hash !== nextHash) {
         if (opts.replace) {
           window.history.replaceState(null, '', nextHash);
         } else {
@@ -201,9 +224,16 @@
       }
     }
 
-    if (targetTab === 'files' && !filesLoadedOnce) {
-      filesLoadedOnce = true;
-      window.BerKalaFiles.loadInitial();
+    if (targetTab === 'files') {
+      const segments = getFilesRouteSegments();
+      if (!filesLoadedOnce) {
+        filesLoadedOnce = true;
+        window.BerKalaFiles.loadInitial(segments);
+      } else if (opts.resetFilesRoot) {
+        window.BerKalaFiles.goToRoot({ skipHash: true });
+      } else if (opts.syncFilesHash) {
+        window.BerKalaFiles.syncFromHash(segments);
+      }
     }
 
     if (targetTab === 'notes' && !notesLoadedOnce) {
@@ -318,7 +348,7 @@
         syncNow(false);
       }
     }
-    switchTab(getTabFromHash(), { replace: true });
+    switchTab(getTabFromHash(), { replace: true, preserveFilesHash: true });
   }
 
   function registerServiceWorker() {
@@ -340,12 +370,16 @@
 
   function bindGlobalEvents() {
     document.querySelectorAll('[data-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+      btn.addEventListener('click', () => {
+        const tab = btn.getAttribute('data-tab');
+        switchTab(tab, tab === 'files' ? { resetFilesRoot: true } : undefined);
+      });
     });
 
     window.addEventListener('hashchange', () => {
       if (!document.getElementById('app-shell').hidden) {
-        switchTab(getTabFromHash(), { skipHash: true });
+        const nextTab = getTabFromHash();
+        switchTab(nextTab, { skipHash: true, syncFilesHash: nextTab === 'files' });
       }
     });
 

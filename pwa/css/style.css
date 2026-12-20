@@ -1012,21 +1012,59 @@ textarea {
   color: var(--danger);
 }
 
-/* Files List & Grid */
+/* Files List & Grid (Grouped by Tag) */
 .files-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.file-tag-group {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.files-list.is-grid {
+.file-tag-group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+.file-tag-group-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.file-tag-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.file-tag-group-items.is-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
 @media (min-width: 640px) {
-  .files-list.is-grid {
+  .file-tag-group-items.is-grid {
     grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
     gap: 12px;
   }

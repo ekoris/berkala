@@ -199,18 +199,13 @@ function normalizeTags_(rawTags) {
   var list = Array.isArray(rawTags)
     ? rawTags
     : String(rawTags || '').split(',');
-  var seen = {};
-  var result = [];
-  list.forEach(function (item) {
-    var clean = String(item || '').trim().replace(/^#+/, '').trim();
-    if (!clean) return;
-    var key = clean.toLowerCase();
-    if (!seen[key]) {
-      seen[key] = true;
-      result.push(clean);
+  for (var i = 0; i < list.length; i++) {
+    var clean = String(list[i] || '').trim().replace(/^#+/, '').trim();
+    if (clean) {
+      return [clean];
     }
-  });
-  return result;
+  }
+  return [];
 }
 
 function readFileTags_(file) {

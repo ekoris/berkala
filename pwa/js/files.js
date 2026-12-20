@@ -95,20 +95,40 @@
   }
 
   function parseTagInput(raw) {
-    const seen = {};
-    const out = [];
-    String(raw || '')
-      .split(',')
-      .forEach((part) => {
-        const clean = part.trim().replace(/^#+/, '').trim();
-        if (!clean) return;
-        const key = clean.toLowerCase();
-        if (!seen[key]) {
-          seen[key] = true;
-          out.push(clean);
-        }
-      });
-    return out;
+    const parts = String(raw || '').split(',');
+    for (let i = 0; i < parts.length; i++) {
+      const clean = parts[i].trim().replace(/^#+/, '').trim();
+      if (clean) return [clean];
+    }
+    return [];
+  }
+
+  function slugifyFolderName(name) {
+    return String(name || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'folder';
+  }
+
+  function buildFilesHashFromBreadcrumbs(breadcrumbs, isRoot) {
+    if (isRoot || !Array.isArray(breadcrumbs) || breadcrumbs.length <= 1) {
+      return '#/berkas';
+    }
+    const slugs = breadcrumbs.slice(1).map((b) => slugifyFolderName(b.name));
+    return '#/berkas/' + slugs.map(encodeURIComponent).join('/');
+  }
+
+  function syncFilesHash(breadcrumbs, isRoot, replace) {
+    const nextHash = buildFilesHashFromBreadcrumbs(breadcrumbs, isRoot);
+    if (window.location.hash !== nextHash) {
+      if (replace) {
+        window.history.replaceState(null, '', nextHash);
+      } else {
+        window.location.hash = nextHash;
+      }
+    }
   }
 
   function createMenuDotsSvg() {
@@ -339,7 +359,7 @@
       gridBtn.setAttribute('aria-pressed', isGrid ? 'true' : 'false');
     }
     if (filesList) {
-      filesList.classList.toggle('is-grid', isGrid);
+      filesList.classList.remove('is-grid');
     }
   }
 
@@ -483,6 +503,111 @@
     }
   }
 
+  function groupFilesByTag(filesToRender) {
+    const map = new Map();
+    filesToRender.forEach((file) => {
+      const tag = file.tags && file.tags.length > 0 ? String(file.tags[0]).trim() : '';
+      const key = tag.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, { label: tag ? '#' + tag : 'Tanpa Tag', tag: tag, files: [] });
+      }
+      map.get(key).files.push(file);
+    });
+    return Array.from(map.values()).sort((a, b) => {
+      if (!a.tag && b.tag) return 1;
+      if (a.tag && !b.tag) return -1;
+      return a.tag.localeCompare(b.tag);
+    });
+  }
+
+  function renderFileCardElement(file, previewMap) {
+    const card = document.createElement('article');
+    card.className = 'file-card';
+
+    const previewBtn = document.createElement('button');
+    previewBtn.type = 'button';
+    previewBtn.className = 'file-card-preview';
+    previewBtn.setAttribute('aria-label', 'Pratinjau ' + file.name);
+    previewBtn.addEventListener('click', () => openPreviewModal(file));
+    previewMap.set(file.id, previewBtn);
+
+    if (thumbnailCache.has(file.id)) {
+      applyThumbnailToPreview(previewBtn, file, thumbnailCache.get(file.id));
+    } else {
+      previewBtn.classList.add('is-loading-thumb');
+      previewBtn.appendChild(createFilePlaceholder(file));
+    }
+
+    const body = document.createElement('div');
+    body.className = 'file-card-body';
+
+    const meta = document.createElement('div');
+    meta.className = 'file-card-meta';
+
+    const nameBtn = document.createElement('button');
+    nameBtn.type = 'button';
+    nameBtn.className = 'file-card-name';
+    nameBtn.textContent = file.name;
+    nameBtn.title = file.name;
+    nameBtn.addEventListener('click', () => openPreviewModal(file));
+
+    const sub = document.createElement('div');
+    sub.className = 'file-card-sub';
+    sub.textContent = formatBytes(file.size) + ' • ' + formatDate(file.updatedAt);
+
+    meta.append(nameBtn, sub);
+
+    const menuBtn = document.createElement('button');
+    menuBtn.type = 'button';
+    menuBtn.className = 'icon-btn file-card-menu';
+    menuBtn.setAttribute('aria-label', 'Opsi berkas ' + file.name);
+    menuBtn.innerHTML = createMenuDotsSvg();
+    menuBtn.addEventListener('click', () => openFileActions(file));
+
+    body.append(meta, menuBtn);
+    card.append(previewBtn, body);
+    return card;
+  }
+
+  function renderFileRowElement(file) {
+    const row = document.createElement('div');
+    row.className = 'file-row';
+
+    const main = document.createElement('div');
+    main.className = 'file-main';
+
+    const badge = document.createElement('span');
+    badge.className = 'file-badge';
+    badge.textContent = getFileBadgeText(file.mimeType, file.name);
+
+    const metaWrap = document.createElement('div');
+    metaWrap.className = 'file-meta-wrap';
+
+    const nameBtn = document.createElement('button');
+    nameBtn.type = 'button';
+    nameBtn.className = 'file-name-btn';
+    nameBtn.textContent = file.name;
+    nameBtn.addEventListener('click', () => openPreviewModal(file));
+
+    const sub = document.createElement('div');
+    sub.className = 'file-sub';
+    const pathText = file.folderPath ? file.folderPath + ' | ' : '';
+    sub.textContent = pathText + formatBytes(file.size) + ' | ' + formatDate(file.updatedAt);
+
+    metaWrap.append(nameBtn, sub);
+    main.append(badge, metaWrap);
+
+    const menuBtn = document.createElement('button');
+    menuBtn.type = 'button';
+    menuBtn.className = 'icon-btn';
+    menuBtn.setAttribute('aria-label', 'Opsi berkas ' + file.name);
+    menuBtn.innerHTML = createMenuDotsSvg();
+    menuBtn.addEventListener('click', () => openFileActions(file));
+
+    row.append(main, menuBtn);
+    return row;
+  }
+
   function renderFilesList(filesToRender) {
     const token = ++filesRenderToken;
     syncViewToggleUi();
@@ -490,125 +615,41 @@
     const filesList = document.getElementById('files-list');
     filesList.innerHTML = '';
 
-    if (state.viewMode === 'grid') {
-      const previewMap = new Map();
+    const groups = groupFilesByTag(filesToRender);
+    const previewMap = new Map();
 
-      filesToRender.forEach((file) => {
-        const card = document.createElement('article');
-        card.className = 'file-card';
+    groups.forEach((grp) => {
+      const groupSection = document.createElement('div');
+      groupSection.className = 'file-tag-group';
 
-        const previewBtn = document.createElement('button');
-        previewBtn.type = 'button';
-        previewBtn.className = 'file-card-preview';
-        previewBtn.setAttribute('aria-label', 'Pratinjau ' + file.name);
-        previewBtn.addEventListener('click', () => openPreviewModal(file));
-        previewMap.set(file.id, previewBtn);
+      const header = document.createElement('h3');
+      header.className = 'file-tag-group-header';
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = grp.label;
+      const countSpan = document.createElement('span');
+      countSpan.className = 'file-tag-group-count';
+      countSpan.textContent = String(grp.files.length);
+      header.append(labelSpan, countSpan);
 
-        if (thumbnailCache.has(file.id)) {
-          applyThumbnailToPreview(previewBtn, file, thumbnailCache.get(file.id));
+      const itemsWrap = document.createElement('div');
+      itemsWrap.className =
+        state.viewMode === 'grid' ? 'file-tag-group-items is-grid' : 'file-tag-group-items';
+
+      grp.files.forEach((file) => {
+        if (state.viewMode === 'grid') {
+          itemsWrap.appendChild(renderFileCardElement(file, previewMap));
         } else {
-          previewBtn.classList.add('is-loading-thumb');
-          previewBtn.appendChild(createFilePlaceholder(file));
+          itemsWrap.appendChild(renderFileRowElement(file));
         }
-
-        const body = document.createElement('div');
-        body.className = 'file-card-body';
-
-        const meta = document.createElement('div');
-        meta.className = 'file-card-meta';
-
-        const nameBtn = document.createElement('button');
-        nameBtn.type = 'button';
-        nameBtn.className = 'file-card-name';
-        nameBtn.textContent = file.name;
-        nameBtn.title = file.name;
-        nameBtn.addEventListener('click', () => openPreviewModal(file));
-
-        const sub = document.createElement('div');
-        sub.className = 'file-card-sub';
-        sub.textContent = formatBytes(file.size) + ' • ' + formatDate(file.updatedAt);
-
-        meta.append(nameBtn, sub);
-
-        if (file.tags && file.tags.length > 0) {
-          const tagsWrap = document.createElement('div');
-          tagsWrap.className = 'file-tags';
-          file.tags.slice(0, 2).forEach((t) => {
-            const pill = document.createElement('span');
-            pill.className = 'file-tag-pill';
-            pill.textContent = '#' + t;
-            tagsWrap.appendChild(pill);
-          });
-          meta.appendChild(tagsWrap);
-        }
-
-        const menuBtn = document.createElement('button');
-        menuBtn.type = 'button';
-        menuBtn.className = 'icon-btn file-card-menu';
-        menuBtn.setAttribute('aria-label', 'Opsi berkas ' + file.name);
-        menuBtn.innerHTML = createMenuDotsSvg();
-        menuBtn.addEventListener('click', () => openFileActions(file));
-
-        body.append(meta, menuBtn);
-        card.append(previewBtn, body);
-        filesList.appendChild(card);
       });
 
-      loadThumbnailsForFiles(filesToRender, token, previewMap);
-      return;
-    }
-
-    filesToRender.forEach((file) => {
-      const row = document.createElement('div');
-      row.className = 'file-row';
-
-      const main = document.createElement('div');
-      main.className = 'file-main';
-
-      const badge = document.createElement('span');
-      badge.className = 'file-badge';
-      badge.textContent = getFileBadgeText(file.mimeType, file.name);
-
-      const metaWrap = document.createElement('div');
-      metaWrap.className = 'file-meta-wrap';
-
-      const nameBtn = document.createElement('button');
-      nameBtn.type = 'button';
-      nameBtn.className = 'file-name-btn';
-      nameBtn.textContent = file.name;
-      nameBtn.addEventListener('click', () => openPreviewModal(file));
-
-      const sub = document.createElement('div');
-      sub.className = 'file-sub';
-      const pathText = file.folderPath ? file.folderPath + ' | ' : '';
-      sub.textContent = pathText + formatBytes(file.size) + ' | ' + formatDate(file.updatedAt);
-
-      metaWrap.append(nameBtn, sub);
-
-      if (file.tags && file.tags.length > 0) {
-        const tagsWrap = document.createElement('div');
-        tagsWrap.className = 'file-tags';
-        file.tags.forEach((t) => {
-          const pill = document.createElement('span');
-          pill.className = 'file-tag-pill';
-          pill.textContent = '#' + t;
-          tagsWrap.appendChild(pill);
-        });
-        metaWrap.appendChild(tagsWrap);
-      }
-
-      main.append(badge, metaWrap);
-
-      const menuBtn = document.createElement('button');
-      menuBtn.type = 'button';
-      menuBtn.className = 'icon-btn';
-      menuBtn.setAttribute('aria-label', 'Opsi berkas ' + file.name);
-      menuBtn.innerHTML = createMenuDotsSvg();
-      menuBtn.addEventListener('click', () => openFileActions(file));
-
-      row.append(main, menuBtn);
-      filesList.appendChild(row);
+      groupSection.append(header, itemsWrap);
+      filesList.appendChild(groupSection);
     });
+
+    if (state.viewMode === 'grid') {
+      loadThumbnailsForFiles(filesToRender, token, previewMap);
+    }
   }
 
   function renderDriveItems() {
@@ -713,11 +754,15 @@
     renderDriveItems();
   }
 
-  async function loadFolder(folderId) {
+  async function loadFolder(folderId, options) {
+    const opts = options || {};
     const requestedKey = folderId || '';
     const cached = getCachedFolder(requestedKey);
     if (cached && cached.currentFolder) {
       applyFolderPayload(cached);
+      if (!opts.skipHash) {
+        syncFilesHash(cached.breadcrumbs || [], Boolean(cached.currentFolder.isRoot), Boolean(opts.replaceHash));
+      }
     } else {
       showState('loading');
     }
@@ -736,12 +781,78 @@
       // Hanya render ulang jika user masih berada di folder yang sama & tidak sedang search
       if (!state.searchQuery && (state.currentFolderId === requestedKey || !cached || state.isRoot === Boolean(data.currentFolder && data.currentFolder.isRoot))) {
         applyFolderPayload(data);
+        if (!opts.skipHash) {
+          syncFilesHash(data.breadcrumbs || [], Boolean(data.currentFolder && data.currentFolder.isRoot), Boolean(opts.replaceHash));
+        }
       }
     } catch (err) {
       if (!cached) {
         showState('error', err.message || 'Gagal memuat folder dari Google Drive.');
       }
     }
+  }
+
+  async function resolveFolderIdBySlugs(slugs) {
+    if (!Array.isArray(slugs) || slugs.length === 0) {
+      return '';
+    }
+    const targetPath = slugs.map((s) => slugifyFolderName(s)).join('/');
+
+    if (!Array.isArray(state.allFolders)) {
+      const data = await window.BerKalaApi.callApi('listAllFolders', {});
+      state.allFolders = data.allFolders || [];
+    }
+
+    const match = (state.allFolders || []).find((f) => {
+      const pathParts = String(f.path || '')
+        .split('/')
+        .map((p) => p.trim())
+        .filter(Boolean);
+      const relParts = pathParts.slice(1).map(slugifyFolderName);
+      return relParts.join('/') === targetPath;
+    });
+
+    return match ? match.id : '';
+  }
+
+  async function syncFromHash(slugs) {
+    state.searchQuery = '';
+    const searchInput = document.getElementById('files-search-input');
+    const searchClear = document.getElementById('files-search-clear');
+    if (searchInput) searchInput.value = '';
+    if (searchClear) searchClear.hidden = true;
+    state.activeTag = '';
+
+    if (!Array.isArray(slugs) || slugs.length === 0) {
+      if (!state.isRoot) {
+        await loadFolder('', { skipHash: true });
+      } else {
+        renderDriveItems();
+      }
+      return;
+    }
+
+    try {
+      const folderId = await resolveFolderIdBySlugs(slugs);
+      if (folderId && folderId !== state.currentFolderId) {
+        await loadFolder(folderId, { skipHash: true });
+      } else if (!folderId) {
+        await loadFolder('', { replaceHash: true });
+      }
+    } catch (err) {
+      await loadFolder('', { skipHash: true });
+    }
+  }
+
+  function goToRoot(options) {
+    const opts = options || {};
+    state.searchQuery = '';
+    const searchInput = document.getElementById('files-search-input');
+    const searchClear = document.getElementById('files-search-clear');
+    if (searchInput) searchInput.value = '';
+    if (searchClear) searchClear.hidden = true;
+    state.activeTag = '';
+    return loadFolder('', { skipHash: Boolean(opts.skipHash), replaceHash: Boolean(opts.replaceHash) });
   }
 
   async function runSearch(query, tagFilter) {
@@ -793,11 +904,7 @@
       btn.className = 'picker-chip';
       btn.textContent = '#' + tagName;
       btn.addEventListener('click', () => {
-        const current = parseTagInput(input.value);
-        if (!current.some((c) => c.toLowerCase() === tagName.toLowerCase())) {
-          current.push(tagName);
-          input.value = current.join(', ');
-        }
+        input.value = tagName;
       });
       wrap.appendChild(btn);
     });
@@ -883,7 +990,8 @@
   function openFileTagsModal(file) {
     taggingFile = file;
     document.getElementById('file-tags-name').textContent = file.name;
-    document.getElementById('edit-file-tags-input').value = (file.tags || []).join(', ');
+    document.getElementById('edit-file-tags-input').value =
+      file.tags && file.tags.length > 0 ? file.tags[0] : '';
     renderTagSuggestions('edit-tags-suggestions', 'edit-file-tags-input');
     window.BerKalaApp.openModal('modal-file-tags');
     document.getElementById('edit-file-tags-input').focus();
@@ -1854,15 +1962,20 @@
 
   window.BerKalaFiles = {
     bindEvents: bindEvents,
-    loadInitial: () => {
+    loadInitial: (slugs) => {
       state.activeTag = '';
-      return loadFolder('');
+      if (Array.isArray(slugs) && slugs.length > 0) {
+        return syncFromHash(slugs);
+      }
+      return loadFolder('', { skipHash: true });
     },
+    goToRoot: goToRoot,
+    syncFromHash: syncFromHash,
     refresh: () => {
       if (state.searchQuery || state.activeTag) {
         return runSearch(state.searchQuery, state.activeTag);
       }
-      return loadFolder(state.currentFolderId || '');
+      return loadFolder(state.currentFolderId || '', { skipHash: true });
     },
     revokePreviewUrl: revokePreviewUrl
   };
