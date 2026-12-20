@@ -2043,9 +2043,13 @@
     const fmtEl = document.getElementById('compress-format-select');
     const format = fmtEl ? fmtEl.value : 'jpeg';
     const layoutField = document.getElementById('compress-pdf-layout-field');
+    const overwriteBtn = document.getElementById('btn-compress-overwrite-drive');
     const submitBtn = document.getElementById('btn-submit-compress-download');
     if (layoutField) {
       layoutField.hidden = !isImg || format !== 'pdf';
+    }
+    if (overwriteBtn) {
+      overwriteBtn.hidden = !isImg || format !== 'jpeg';
     }
     if (submitBtn) {
       if (!isImg) submitBtn.textContent = 'Unduh .ZIP';
@@ -2064,6 +2068,8 @@
     syncCompressFormatUi();
     statsEl.textContent = 'Memproses gambar...';
     submitBtn.disabled = true;
+    const overwriteBtn = document.getElementById('btn-compress-overwrite-drive');
+    if (overwriteBtn) overwriteBtn.disabled = true;
 
     try {
       const result = await buildCompressedImageBlob(compressSourceBlob, quality, maxDim);
@@ -2080,9 +2086,11 @@
         ' px' +
         (format === 'pdf' ? ' (siap jadi PDF)' : '');
       submitBtn.disabled = false;
+      if (overwriteBtn) overwriteBtn.disabled = false;
     } catch (err) {
       statsEl.textContent = err.message || 'Gagal mengompres gambar.';
       submitBtn.disabled = true;
+      if (overwriteBtn) overwriteBtn.disabled = true;
     }
   }
 
@@ -2134,6 +2142,55 @@
     } catch (err) {
       statsEl.textContent = err.message || 'Gagal memuat berkas.';
       submitBtn.disabled = true;
+    }
+  }
+
+  async function submitCompressOverwriteDrive() {
+    if (!compressFile || !compressReadyBlob || !isImageFile(compressFile)) return;
+    const overwriteBtn = document.getElementById('btn-compress-overwrite-drive');
+    const submitBtn = document.getElementById('btn-submit-compress-download');
+    const statsEl = document.getElementById('compress-stats-text');
+    const prevSize = compressSourceBlob ? compressSourceBlob.size : compressFile.size || 0;
+
+    overwriteBtn.disabled = true;
+    submitBtn.disabled = true;
+    overwriteBtn.textContent = 'Menyimpan...';
+
+    try {
+      const base64Data = await blobToBase64(compressReadyBlob);
+      const updated = await window.BerKalaApi.callApi('overwriteFileContent', {
+        fileId: compressFile.id,
+        base64Data: base64Data,
+        mimeType: 'image/jpeg'
+      });
+
+      thumbnailCache.delete(compressFile.id);
+      invalidateDriveCache();
+      if (state.activePreviewMeta && state.activePreviewMeta.id === compressFile.id) {
+        const nextUrl = URL.createObjectURL(compressReadyBlob);
+        const prevUrl = state.activePreviewBlobUrl;
+        state.activePreviewBlobUrl = nextUrl;
+        state.activePreviewMeta = Object.assign({}, state.activePreviewMeta, updated || {}, {
+          mimeType: 'image/jpeg',
+          size: compressReadyBlob.size
+        });
+        const img = document.querySelector('#preview-container img');
+        if (img) img.src = nextUrl;
+        if (prevUrl) setTimeout(() => URL.revokeObjectURL(prevUrl), 1000);
+      }
+
+      window.BerKalaApp.closeModal();
+      window.BerKalaApp.showToast(
+        'Gambar dikompres & disimpan (' + formatSavingsText(prevSize, compressReadyBlob.size) + ')'
+      );
+      await reloadCurrent();
+    } catch (err) {
+      statsEl.textContent = err.message || 'Gagal menyimpan gambar kompres ke Drive.';
+      window.BerKalaApp.showToast(err.message || 'Gagal menyimpan gambar kompres.', true);
+    } finally {
+      overwriteBtn.disabled = false;
+      submitBtn.disabled = false;
+      overwriteBtn.textContent = 'Simpan Timpa Asli';
     }
   }
 
@@ -2956,6 +3013,7 @@
     document.getElementById('compress-format-select').addEventListener('change', recomputeCompressedImage);
     document.getElementById('compress-quality-select').addEventListener('change', recomputeCompressedImage);
     document.getElementById('compress-maxdim-select').addEventListener('change', recomputeCompressedImage);
+    document.getElementById('btn-compress-overwrite-drive').addEventListener('click', submitCompressOverwriteDrive);
     document.getElementById('btn-submit-compress-download').addEventListener('click', submitCompressDownload);
 
     document.getElementById('btn-preview-rotate-left').addEventListener('click', () => rotatePreview(-90));
