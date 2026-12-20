@@ -84,7 +84,10 @@ function doPost(e) {
         data = searchDrive(payload.query || '', payload.tag || '');
         break;
       case 'createFolder':
-        data = createFolder(payload.parentId || '', payload.name);
+        data = createFolder(payload.parentId || '', payload.name, payload.tags || []);
+        break;
+      case 'updateFolderTags':
+        data = updateFolderTags(payload.folderId, payload.tags || []);
         break;
       case 'renameFolder':
         data = renameFolder(payload.folderId, payload.newName);

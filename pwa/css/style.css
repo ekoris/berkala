@@ -919,6 +919,12 @@ textarea {
 }
 
 .folders-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.folder-tag-group-items {
   display: grid;
   grid-template-columns: 1fr;
   gap: 10px;
@@ -2159,7 +2165,7 @@ textarea {
     flex: initial;
   }
 
-  .folders-grid {
+  .folder-tag-group-items {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -2209,7 +2215,7 @@ textarea {
     padding: 24px 28px;
   }
 
-  .folders-grid {
+  .folder-tag-group-items {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 

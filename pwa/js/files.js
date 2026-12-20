@@ -282,65 +282,88 @@
     grid.appendChild(addBtn);
   }
 
-  function renderSubfoldersGrid() {
+  function renderSubfoldersGrid(foldersToRender) {
+    const list = Array.isArray(foldersToRender) ? foldersToRender : state.folders;
     const foldersGrid = document.getElementById('folders-grid');
     foldersGrid.innerHTML = '';
 
-    state.folders.forEach((folder) => {
-      const card = document.createElement('div');
-      card.className = 'folder-card';
+    const groups = groupFilesByTag(list);
+    groups.forEach((grp) => {
+      const groupSection = document.createElement('div');
+      groupSection.className = 'file-tag-group';
 
-      const openBtn = document.createElement('button');
-      openBtn.type = 'button';
-      openBtn.className = 'folder-open-btn';
-      openBtn.innerHTML =
-        '<svg class="folder-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z"/></svg>';
+      const header = document.createElement('h3');
+      header.className = 'file-tag-group-header';
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = grp.label;
+      const countSpan = document.createElement('span');
+      countSpan.className = 'file-tag-group-count';
+      countSpan.textContent = String(grp.files.length);
+      header.append(labelSpan, countSpan);
 
-      const info = document.createElement('span');
-      info.className = 'folder-info';
-      const nameEl = document.createElement('span');
-      nameEl.className = 'folder-name';
-      nameEl.textContent = folder.name;
-      info.appendChild(nameEl);
+      const itemsWrap = document.createElement('div');
+      itemsWrap.className = 'folder-tag-group-items';
 
-      if (folder.folderPath) {
-        const pathEl = document.createElement('span');
-        pathEl.className = 'item-sub';
-        pathEl.textContent = folder.folderPath;
-        info.appendChild(pathEl);
-      }
+      grp.files.forEach((folder) => {
+        const card = document.createElement('div');
+        card.className = 'folder-card';
 
-      openBtn.appendChild(info);
-      openBtn.addEventListener('click', () => {
-        document.getElementById('files-search-input').value = '';
-        document.getElementById('files-search-clear').hidden = true;
-        state.searchQuery = '';
-        state.activeTag = '';
-        loadFolder(folder.id);
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'folder-open-btn';
+        openBtn.innerHTML =
+          '<svg class="folder-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z"/></svg>';
+
+        const info = document.createElement('span');
+        info.className = 'folder-info';
+        const nameEl = document.createElement('span');
+        nameEl.className = 'folder-name';
+        nameEl.textContent = folder.name;
+        info.appendChild(nameEl);
+
+        if (folder.folderPath) {
+          const pathEl = document.createElement('span');
+          pathEl.className = 'item-sub';
+          pathEl.textContent = folder.folderPath;
+          info.appendChild(pathEl);
+        }
+
+        openBtn.appendChild(info);
+        openBtn.addEventListener('click', () => {
+          document.getElementById('files-search-input').value = '';
+          document.getElementById('files-search-clear').hidden = true;
+          state.searchQuery = '';
+          state.activeTag = '';
+          loadFolder(folder.id);
+        });
+
+        const menuBtn = document.createElement('button');
+        menuBtn.type = 'button';
+        menuBtn.className = 'icon-btn';
+        menuBtn.setAttribute('aria-label', 'Opsi folder ' + folder.name);
+        menuBtn.innerHTML = createMenuDotsSvg();
+        menuBtn.addEventListener('click', () => {
+          openItemActions('Folder: ' + folder.name, [
+            {
+              label: 'Buka Folder',
+              onClick: () => {
+                state.activeTag = '';
+                loadFolder(folder.id);
+              }
+            },
+            { label: 'Atur Tag', onClick: () => openFolderTagsModal(folder) },
+            { label: 'Ubah Nama', onClick: () => openFolderModal('rename', folder, false) },
+            { label: 'Pindah Folder', onClick: () => openMoveModal('folder', folder) },
+            { label: 'Hapus Folder', danger: true, onClick: () => confirmDeleteFolder(folder, false) }
+          ]);
+        });
+
+        card.append(openBtn, menuBtn);
+        itemsWrap.appendChild(card);
       });
 
-      const menuBtn = document.createElement('button');
-      menuBtn.type = 'button';
-      menuBtn.className = 'icon-btn';
-      menuBtn.setAttribute('aria-label', 'Opsi folder ' + folder.name);
-      menuBtn.innerHTML = createMenuDotsSvg();
-      menuBtn.addEventListener('click', () => {
-        openItemActions('Folder: ' + folder.name, [
-          {
-            label: 'Buka Folder',
-            onClick: () => {
-              state.activeTag = '';
-              loadFolder(folder.id);
-            }
-          },
-          { label: 'Ubah Nama', onClick: () => openFolderModal('rename', folder, false) },
-          { label: 'Pindah Folder', onClick: () => openMoveModal('folder', folder) },
-          { label: 'Hapus Folder', danger: true, onClick: () => confirmDeleteFolder(folder, false) }
-        ]);
-      });
-
-      card.append(openBtn, menuBtn);
-      foldersGrid.appendChild(card);
+      groupSection.append(header, itemsWrap);
+      foldersGrid.appendChild(groupSection);
     });
   }
 
@@ -706,14 +729,16 @@
       visibleFiles = state.files.filter((f) =>
         (f.tags || []).some((t) => t.toLowerCase() === targetTag)
       );
-      visibleFolders = [];
+      visibleFolders = state.folders.filter((f) =>
+        (f.tags || []).some((t) => t.toLowerCase() === targetTag)
+      );
     }
 
     if (visibleFolders.length === 0 && visibleFiles.length === 0) {
       showState(
         'empty',
         isSearchingOrGlobalTag || state.activeTag
-          ? 'Tidak ada berkas yang cocok dengan pencarian atau tag ini.'
+          ? 'Tidak ada folder atau berkas yang cocok dengan pencarian atau tag ini.'
           : 'Kategori ini masih kosong. Ketuk + Upload atau + Folder di atas.'
       );
       return;
@@ -723,7 +748,7 @@
     filesSection.hidden = visibleFiles.length === 0;
 
     if (visibleFolders.length > 0) {
-      renderSubfoldersGrid();
+      renderSubfoldersGrid(visibleFolders);
     }
     if (visibleFiles.length > 0) {
       renderFilesList(visibleFiles);
@@ -984,14 +1009,29 @@
     }
   }
 
-  /* ---- Edit File Tags ---- */
+  /* ---- Edit File / Folder Tags ---- */
   let taggingFile = null;
+  let taggingType = 'file';
 
   function openFileTagsModal(file) {
     taggingFile = file;
+    taggingType = 'file';
+    document.getElementById('modal-file-tags-title').textContent = 'Atur Tag Berkas';
     document.getElementById('file-tags-name').textContent = file.name;
     document.getElementById('edit-file-tags-input').value =
       file.tags && file.tags.length > 0 ? file.tags[0] : '';
+    renderTagSuggestions('edit-tags-suggestions', 'edit-file-tags-input');
+    window.BerKalaApp.openModal('modal-file-tags');
+    document.getElementById('edit-file-tags-input').focus();
+  }
+
+  function openFolderTagsModal(folder) {
+    taggingFile = folder;
+    taggingType = 'folder';
+    document.getElementById('modal-file-tags-title').textContent = 'Atur Tag Folder';
+    document.getElementById('file-tags-name').textContent = folder.name;
+    document.getElementById('edit-file-tags-input').value =
+      folder.tags && folder.tags.length > 0 ? folder.tags[0] : '';
     renderTagSuggestions('edit-tags-suggestions', 'edit-file-tags-input');
     window.BerKalaApp.openModal('modal-file-tags');
     document.getElementById('edit-file-tags-input').focus();
@@ -1005,13 +1045,21 @@
     btn.disabled = true;
 
     try {
-      await window.BerKalaApi.callApi('updateFileTags', {
-        fileId: taggingFile.id,
-        tags: tags
-      });
+      if (taggingType === 'folder') {
+        await window.BerKalaApi.callApi('updateFolderTags', {
+          folderId: taggingFile.id,
+          tags: tags
+        });
+        window.BerKalaApp.showToast('Tag folder diperbarui.');
+      } else {
+        await window.BerKalaApi.callApi('updateFileTags', {
+          fileId: taggingFile.id,
+          tags: tags
+        });
+        window.BerKalaApp.showToast('Tag berkas diperbarui.');
+      }
       invalidateDriveCache();
       window.BerKalaApp.closeModal();
-      window.BerKalaApp.showToast('Tag berkas diperbarui.');
       await reloadCurrent();
     } catch (err) {
       window.BerKalaApp.showToast(err.message || 'Gagal menyimpan tag.', true);
@@ -1040,6 +1088,19 @@
       document.getElementById('folder-name-input').placeholder = 'Contoh: Akta & Sertifikat';
     }
 
+    const tagsField = document.getElementById('folder-tags-field');
+    const tagsInput = document.getElementById('folder-tags-input');
+    if (tagsField && tagsInput) {
+      tagsField.hidden = folderIsCategory;
+      tagsInput.value =
+        !folderIsCategory && mode === 'rename' && folder && folder.tags && folder.tags.length > 0
+          ? folder.tags[0]
+          : '';
+      if (!folderIsCategory) {
+        renderTagSuggestions('folder-tags-suggestions', 'folder-tags-input');
+      }
+    }
+
     document.getElementById('folder-name-input').value =
       mode === 'rename' && folder ? folder.name : '';
     window.BerKalaApp.openModal('modal-folder');
@@ -1050,6 +1111,8 @@
     e.preventDefault();
     const name = document.getElementById('folder-name-input').value.trim();
     if (!name) return;
+    const tagsInput = document.getElementById('folder-tags-input');
+    const tags = !folderIsCategory && tagsInput ? parseTagInput(tagsInput.value) : [];
 
     const btn = document.getElementById('btn-submit-folder');
     btn.disabled = true;
@@ -1059,13 +1122,20 @@
           folderId: editingFolder.id,
           newName: name
         });
+        if (!folderIsCategory) {
+          await window.BerKalaApi.callApi('updateFolderTags', {
+            folderId: editingFolder.id,
+            tags: tags
+          });
+        }
         window.BerKalaApp.showToast(
-          folderIsCategory ? 'Nama kategori diperbarui.' : 'Nama folder diperbarui.'
+          folderIsCategory ? 'Nama kategori diperbarui.' : 'Folder diperbarui.'
         );
       } else {
         await window.BerKalaApi.callApi('createFolder', {
           parentId: state.currentFolderId,
-          name: name
+          name: name,
+          tags: tags
         });
         window.BerKalaApp.showToast(
           folderIsCategory ? 'Kategori baru ditambahkan.' : 'Folder baru berhasil dibuat.'
