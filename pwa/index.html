@@ -818,12 +818,13 @@
       <form id="form-upload" class="modal-body stack-form">
         <p class="muted-note">Tujuan folder: <strong id="upload-target-folder">BerKala</strong></p>
         <label class="dropzone" for="upload-file-input" id="upload-dropzone">
-          <input id="upload-file-input" type="file" hidden>
-          <span class="dropzone-title">Pilih berkas atau seret ke sini</span>
+          <input id="upload-file-input" type="file" multiple hidden>
+          <span class="dropzone-title">Pilih satu/banyak berkas atau seret ke sini</span>
           <span class="dropzone-sub">Maksimal 15 MB per berkas (PDF, gambar, dokumen)</span>
           <span id="upload-selected-name" class="dropzone-selected" hidden></span>
         </label>
-        <div class="field">
+        <div id="upload-selected-list" class="upload-selected-list" hidden></div>
+        <div id="upload-custom-name-field" class="field">
           <label for="upload-custom-name">Nama berkas di Drive</label>
           <input id="upload-custom-name" type="text" required placeholder="Contoh: KTP-Ayah.pdf">
         </div>
@@ -832,6 +833,7 @@
           <input id="upload-tags-input" type="text" placeholder="Contoh: KTP">
           <div id="upload-tags-suggestions" class="tag-suggestions"></div>
         </div>
+        <p id="upload-progress-text" class="muted-note" hidden></p>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
           <button id="btn-submit-upload" type="submit" class="btn btn-primary">Upload</button>

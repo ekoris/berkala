@@ -20,7 +20,7 @@
     searchQuery: '',
     activeTag: '',
     viewMode: localStorage.getItem(FILES_VIEW_KEY) === 'grid' ? 'grid' : 'list',
-    selectedUploadFile: null,
+    selectedUploadFiles: [],
     activePreviewBlobUrl: '',
     activePreviewMeta: null
   };
@@ -1010,27 +1010,122 @@
     });
   }
 
-  /* ---- Upload Berkas ---- */
+  /* ---- Upload Berkas (Single & Multi) ---- */
+  function syncUploadFilesUi() {
+    const files = state.selectedUploadFiles || [];
+    const selectedLabel = document.getElementById('upload-selected-name');
+    const listWrap = document.getElementById('upload-selected-list');
+    const nameField = document.getElementById('upload-custom-name-field');
+    const nameInput = document.getElementById('upload-custom-name');
+    const submitBtn = document.getElementById('btn-submit-upload');
+
+    if (files.length === 0) {
+      selectedLabel.hidden = true;
+      selectedLabel.textContent = '';
+      listWrap.hidden = true;
+      listWrap.innerHTML = '';
+      nameField.hidden = false;
+      nameInput.required = true;
+      nameInput.value = '';
+      submitBtn.textContent = 'Upload';
+      return;
+    }
+
+    if (files.length === 1) {
+      const f = files[0];
+      selectedLabel.textContent = f.name + ' (' + formatBytes(f.size) + ')';
+      selectedLabel.hidden = false;
+      listWrap.hidden = true;
+      listWrap.innerHTML = '';
+      nameField.hidden = false;
+      nameInput.required = true;
+      if (!nameInput.value) {
+        nameInput.value = f.name;
+      }
+      submitBtn.textContent = 'Upload';
+      return;
+    }
+
+    selectedLabel.textContent = files.length + ' berkas dipilih';
+    selectedLabel.hidden = false;
+    nameField.hidden = true;
+    nameInput.required = false;
+    submitBtn.textContent = 'Upload ' + files.length + ' Berkas';
+
+    listWrap.innerHTML = '';
+    files.forEach((f, idx) => {
+      const row = document.createElement('div');
+      row.className = 'upload-selected-item';
+
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'upload-selected-item-name';
+      nameSpan.textContent = f.name;
+      nameSpan.title = f.name;
+
+      const sizeSpan = document.createElement('span');
+      sizeSpan.className = 'upload-selected-item-size';
+      sizeSpan.textContent = formatBytes(f.size);
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'upload-selected-remove';
+      removeBtn.setAttribute('aria-label', 'Hapus ' + f.name);
+      removeBtn.textContent = '×';
+      removeBtn.addEventListener('click', () => {
+        state.selectedUploadFiles.splice(idx, 1);
+        syncUploadFilesUi();
+      });
+
+      row.append(nameSpan, sizeSpan, removeBtn);
+      listWrap.appendChild(row);
+    });
+    listWrap.hidden = false;
+  }
+
   function openUploadModal() {
-    state.selectedUploadFile = null;
+    state.selectedUploadFiles = [];
     document.getElementById('form-upload').reset();
-    document.getElementById('upload-selected-name').hidden = true;
     document.getElementById('upload-target-folder').textContent = state.currentFolderName || 'BerKala';
+    const progressEl = document.getElementById('upload-progress-text');
+    if (progressEl) {
+      progressEl.hidden = true;
+      progressEl.textContent = '';
+    }
+    syncUploadFilesUi();
     renderTagSuggestions('upload-tags-suggestions', 'upload-tags-input');
     window.BerKalaApp.openModal('modal-upload');
   }
 
-  function handleSelectedUploadFile(file) {
-    if (!file) return;
-    if (file.size > MAX_UPLOAD_BYTES) {
-      window.BerKalaApp.showToast('Ukuran berkas melebihi batas maksimal 15 MB.', true);
-      return;
+  function handleSelectedUploadFiles(fileList) {
+    if (!fileList || fileList.length === 0) return;
+    const incoming = Array.from(fileList);
+    let skippedOversize = 0;
+
+    incoming.forEach((file) => {
+      if (!file) return;
+      if (file.size > MAX_UPLOAD_BYTES) {
+        skippedOversize++;
+        return;
+      }
+      const isDuplicate = state.selectedUploadFiles.some(
+        (existing) => existing.name === file.name && existing.size === file.size
+      );
+      if (!isDuplicate) {
+        state.selectedUploadFiles.push(file);
+      }
+    });
+
+    if (skippedOversize > 0) {
+      window.BerKalaApp.showToast(
+        skippedOversize + ' berkas dilewati karena melebihi batas maksimal 15 MB.',
+        true
+      );
     }
-    state.selectedUploadFile = file;
-    const selectedLabel = document.getElementById('upload-selected-name');
-    selectedLabel.textContent = file.name + ' (' + formatBytes(file.size) + ')';
-    selectedLabel.hidden = false;
-    document.getElementById('upload-custom-name').value = file.name;
+
+    if (state.selectedUploadFiles.length === 1) {
+      document.getElementById('upload-custom-name').value = state.selectedUploadFiles[0].name;
+    }
+    syncUploadFilesUi();
   }
 
   function readFileAsBase64(file) {
@@ -1048,39 +1143,79 @@
 
   async function submitUpload(e) {
     e.preventDefault();
-    if (!state.selectedUploadFile) {
+    const files = state.selectedUploadFiles || [];
+    if (files.length === 0) {
       window.BerKalaApp.showToast('Pilih berkas terlebih dahulu.', true);
       return;
     }
+
+    const isSingle = files.length === 1;
     const customName = document.getElementById('upload-custom-name').value.trim();
-    if (!customName) {
+    if (isSingle && !customName) {
       window.BerKalaApp.showToast('Nama berkas wajib diisi.', true);
       return;
     }
     const tags = parseTagInput(document.getElementById('upload-tags-input').value);
 
     const btn = document.getElementById('btn-submit-upload');
+    const progressEl = document.getElementById('upload-progress-text');
     btn.disabled = true;
-    btn.textContent = 'Mengunggah...';
+
+    let successCount = 0;
+    const failedNames = [];
 
     try {
-      const base64Data = await readFileAsBase64(state.selectedUploadFile);
-      await window.BerKalaApi.callApi('uploadFile', {
-        folderId: state.currentFolderId,
-        name: customName,
-        mimeType: state.selectedUploadFile.type || 'application/octet-stream',
-        base64Data: base64Data,
-        tags: tags
-      });
-      invalidateDriveCache();
-      window.BerKalaApp.closeModal();
-      window.BerKalaApp.showToast('Berkas berhasil diunggah ke Google Drive.');
-      await reloadCurrent();
-    } catch (err) {
-      window.BerKalaApp.showToast(err.message || 'Gagal mengunggah berkas.', true);
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const targetName = isSingle ? customName : file.name;
+        btn.textContent = isSingle
+          ? 'Mengunggah...'
+          : 'Mengunggah (' + (i + 1) + '/' + files.length + ')...';
+        if (progressEl && files.length > 1) {
+          progressEl.hidden = false;
+          progressEl.textContent = 'Mengunggah ' + (i + 1) + '/' + files.length + ': ' + targetName;
+        }
+
+        try {
+          const base64Data = await readFileAsBase64(file);
+          await window.BerKalaApi.callApi('uploadFile', {
+            folderId: state.currentFolderId,
+            name: targetName,
+            mimeType: file.type || 'application/octet-stream',
+            base64Data: base64Data,
+            tags: tags
+          });
+          successCount++;
+        } catch (fileErr) {
+          failedNames.push(targetName);
+        }
+      }
+
+      if (successCount > 0) {
+        invalidateDriveCache();
+        await reloadCurrent();
+      }
+
+      if (failedNames.length === 0) {
+        window.BerKalaApp.closeModal();
+        window.BerKalaApp.showToast(
+          successCount === 1
+            ? 'Berkas berhasil diunggah ke Google Drive.'
+            : successCount + ' berkas berhasil diunggah ke Google Drive.'
+        );
+      } else {
+        window.BerKalaApp.showToast(
+          successCount + ' berhasil, ' + failedNames.length + ' gagal: ' + failedNames.slice(0, 3).join(', '),
+          true
+        );
+      }
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Upload';
+      if (progressEl) {
+        progressEl.hidden = true;
+        progressEl.textContent = '';
+      }
+      syncUploadFilesUi();
     }
   }
 
@@ -1965,9 +2100,10 @@
 
     const fileInput = document.getElementById('upload-file-input');
     fileInput.addEventListener('change', (e) => {
-      if (e.target.files && e.target.files[0]) {
-        handleSelectedUploadFile(e.target.files[0]);
+      if (e.target.files && e.target.files.length > 0) {
+        handleSelectedUploadFiles(e.target.files);
       }
+      fileInput.value = '';
     });
 
     const dropzone = document.getElementById('upload-dropzone');
@@ -1979,8 +2115,8 @@
     dropzone.addEventListener('drop', (e) => {
       e.preventDefault();
       dropzone.classList.remove('dragover');
-      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
-        handleSelectedUploadFile(e.dataTransfer.files[0]);
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        handleSelectedUploadFiles(e.dataTransfer.files);
       }
     });
 
@@ -2036,20 +2172,10 @@
         if (!hasDraggedFiles(e) || isUploadModalOpen()) return;
         e.preventDefault();
         hideDropOverlay();
-        const droppedFile = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-        if (!droppedFile) return;
-        if (droppedFile.size > MAX_UPLOAD_BYTES) {
-          window.BerKalaApp.showToast('Ukuran berkas melebihi batas maksimal 15 MB.', true);
-          return;
-        }
+        const droppedFiles = e.dataTransfer && e.dataTransfer.files;
+        if (!droppedFiles || droppedFiles.length === 0) return;
         openUploadModal();
-        handleSelectedUploadFile(droppedFile);
-        if (e.dataTransfer.files.length > 1) {
-          window.BerKalaApp.showToast(
-            'Berkas pertama dipilih. Unggah satu per satu ya.',
-            false
-          );
-        }
+        handleSelectedUploadFiles(droppedFiles);
       });
 
       window.addEventListener('dragend', hideDropOverlay);
