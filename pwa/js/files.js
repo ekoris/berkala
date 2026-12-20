@@ -282,12 +282,108 @@
     grid.appendChild(addBtn);
   }
 
-  function renderSubfoldersGrid(foldersToRender) {
-    const list = Array.isArray(foldersToRender) ? foldersToRender : state.folders;
-    const foldersGrid = document.getElementById('folders-grid');
-    foldersGrid.innerHTML = '';
+  function createFolderCardElement(folder) {
+    const card = document.createElement('div');
+    card.className = 'folder-card';
 
-    const groups = groupFilesByTag(list);
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'folder-open-btn';
+    openBtn.innerHTML =
+      '<svg class="folder-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z"/></svg>';
+
+    const info = document.createElement('span');
+    info.className = 'folder-info';
+    const nameEl = document.createElement('span');
+    nameEl.className = 'folder-name';
+    nameEl.textContent = folder.name;
+    info.appendChild(nameEl);
+
+    if (folder.folderPath) {
+      const pathEl = document.createElement('span');
+      pathEl.className = 'item-sub';
+      pathEl.textContent = folder.folderPath;
+      info.appendChild(pathEl);
+    }
+
+    openBtn.appendChild(info);
+    openBtn.addEventListener('click', () => {
+      document.getElementById('files-search-input').value = '';
+      document.getElementById('files-search-clear').hidden = true;
+      state.searchQuery = '';
+      state.activeTag = '';
+      loadFolder(folder.id);
+    });
+
+    const menuBtn = document.createElement('button');
+    menuBtn.type = 'button';
+    menuBtn.className = 'icon-btn';
+    menuBtn.setAttribute('aria-label', 'Opsi folder ' + folder.name);
+    menuBtn.innerHTML = createMenuDotsSvg();
+    menuBtn.addEventListener('click', () => {
+      openItemActions('Folder: ' + folder.name, [
+        {
+          label: 'Buka Folder',
+          onClick: () => {
+            state.activeTag = '';
+            loadFolder(folder.id);
+          }
+        },
+        { label: 'Atur Tag', onClick: () => openFolderTagsModal(folder) },
+        { label: 'Ubah Nama', onClick: () => openFolderModal('rename', folder, false) },
+        { label: 'Pindah Folder', onClick: () => openMoveModal('folder', folder) },
+        { label: 'Hapus Folder', danger: true, onClick: () => confirmDeleteFolder(folder, false) }
+      ]);
+    });
+
+    card.append(openBtn, menuBtn);
+    return card;
+  }
+
+  function groupItemsByTag(foldersToRender, filesToRender) {
+    const map = new Map();
+
+    function ensureGroup(rawTag) {
+      const tag = String(rawTag || '').trim();
+      const key = tag.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          label: tag ? '#' + tag : 'Tanpa Tag',
+          tag: tag,
+          folders: [],
+          files: []
+        });
+      }
+      return map.get(key);
+    }
+
+    (foldersToRender || []).forEach((folder) => {
+      const tag = folder.tags && folder.tags.length > 0 ? folder.tags[0] : '';
+      ensureGroup(tag).folders.push(folder);
+    });
+
+    (filesToRender || []).forEach((file) => {
+      const tag = file.tags && file.tags.length > 0 ? file.tags[0] : '';
+      ensureGroup(tag).files.push(file);
+    });
+
+    return Array.from(map.values()).sort((a, b) => {
+      if (!a.tag && b.tag) return 1;
+      if (a.tag && !b.tag) return -1;
+      return a.tag.localeCompare(b.tag);
+    });
+  }
+
+  function renderUnifiedTagGroups(foldersToRender, filesToRender) {
+    const token = ++filesRenderToken;
+    syncViewToggleUi();
+
+    const filesList = document.getElementById('files-list');
+    filesList.innerHTML = '';
+
+    const groups = groupItemsByTag(foldersToRender, filesToRender);
+    const previewMap = new Map();
+
     groups.forEach((grp) => {
       const groupSection = document.createElement('div');
       groupSection.className = 'file-tag-group';
@@ -298,73 +394,41 @@
       labelSpan.textContent = grp.label;
       const countSpan = document.createElement('span');
       countSpan.className = 'file-tag-group-count';
-      countSpan.textContent = String(grp.files.length);
+      countSpan.textContent = String(grp.folders.length + grp.files.length);
       header.append(labelSpan, countSpan);
+      groupSection.appendChild(header);
 
-      const itemsWrap = document.createElement('div');
-      itemsWrap.className = 'folder-tag-group-items';
-
-      grp.files.forEach((folder) => {
-        const card = document.createElement('div');
-        card.className = 'folder-card';
-
-        const openBtn = document.createElement('button');
-        openBtn.type = 'button';
-        openBtn.className = 'folder-open-btn';
-        openBtn.innerHTML =
-          '<svg class="folder-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z"/></svg>';
-
-        const info = document.createElement('span');
-        info.className = 'folder-info';
-        const nameEl = document.createElement('span');
-        nameEl.className = 'folder-name';
-        nameEl.textContent = folder.name;
-        info.appendChild(nameEl);
-
-        if (folder.folderPath) {
-          const pathEl = document.createElement('span');
-          pathEl.className = 'item-sub';
-          pathEl.textContent = folder.folderPath;
-          info.appendChild(pathEl);
-        }
-
-        openBtn.appendChild(info);
-        openBtn.addEventListener('click', () => {
-          document.getElementById('files-search-input').value = '';
-          document.getElementById('files-search-clear').hidden = true;
-          state.searchQuery = '';
-          state.activeTag = '';
-          loadFolder(folder.id);
+      // Folder tampil lebih dulu di dalam tag group
+      if (grp.folders.length > 0) {
+        const foldersWrap = document.createElement('div');
+        foldersWrap.className = 'folder-tag-group-items';
+        grp.folders.forEach((folder) => {
+          foldersWrap.appendChild(createFolderCardElement(folder));
         });
+        groupSection.appendChild(foldersWrap);
+      }
 
-        const menuBtn = document.createElement('button');
-        menuBtn.type = 'button';
-        menuBtn.className = 'icon-btn';
-        menuBtn.setAttribute('aria-label', 'Opsi folder ' + folder.name);
-        menuBtn.innerHTML = createMenuDotsSvg();
-        menuBtn.addEventListener('click', () => {
-          openItemActions('Folder: ' + folder.name, [
-            {
-              label: 'Buka Folder',
-              onClick: () => {
-                state.activeTag = '';
-                loadFolder(folder.id);
-              }
-            },
-            { label: 'Atur Tag', onClick: () => openFolderTagsModal(folder) },
-            { label: 'Ubah Nama', onClick: () => openFolderModal('rename', folder, false) },
-            { label: 'Pindah Folder', onClick: () => openMoveModal('folder', folder) },
-            { label: 'Hapus Folder', danger: true, onClick: () => confirmDeleteFolder(folder, false) }
-          ]);
+      // Berkas tampil setelah folder di dalam tag group yang sama
+      if (grp.files.length > 0) {
+        const filesWrap = document.createElement('div');
+        filesWrap.className =
+          state.viewMode === 'grid' ? 'file-tag-group-items is-grid' : 'file-tag-group-items';
+        grp.files.forEach((file) => {
+          if (state.viewMode === 'grid') {
+            filesWrap.appendChild(renderFileCardElement(file, previewMap));
+          } else {
+            filesWrap.appendChild(renderFileRowElement(file));
+          }
         });
+        groupSection.appendChild(filesWrap);
+      }
 
-        card.append(openBtn, menuBtn);
-        itemsWrap.appendChild(card);
-      });
-
-      groupSection.append(header, itemsWrap);
-      foldersGrid.appendChild(groupSection);
+      filesList.appendChild(groupSection);
     });
+
+    if (state.viewMode === 'grid' && filesToRender.length > 0) {
+      loadThumbnailsForFiles(filesToRender, token, previewMap);
+    }
   }
 
   function syncViewToggleUi() {
@@ -708,13 +772,18 @@
     const foldersSection = document.getElementById('folders-section');
     const filesSection = document.getElementById('drive-files-section');
 
+    const sectionHeading = filesSection.querySelector('.section-heading');
+    const viewToggle = filesSection.querySelector('.view-toggle');
+
     if (showHomeCategories) {
       categoriesSection.hidden = false;
       foldersSection.hidden = true;
       filesSection.hidden = state.files.length === 0;
+      if (sectionHeading) sectionHeading.textContent = 'Berkas';
+      if (viewToggle) viewToggle.hidden = state.files.length === 0;
       renderCategoriesGrid();
       if (state.files.length > 0) {
-        renderFilesList(state.files);
+        renderUnifiedTagGroups([], state.files);
       }
       showState('content');
       return;
@@ -744,16 +813,22 @@
       return;
     }
 
-    foldersSection.hidden = visibleFolders.length === 0;
-    filesSection.hidden = visibleFiles.length === 0;
-
-    if (visibleFolders.length > 0) {
-      renderSubfoldersGrid(visibleFolders);
+    foldersSection.hidden = true;
+    filesSection.hidden = false;
+    if (sectionHeading) {
+      if (visibleFolders.length > 0 && visibleFiles.length > 0) {
+        sectionHeading.textContent = 'Folder & Berkas';
+      } else if (visibleFolders.length > 0) {
+        sectionHeading.textContent = 'Folder';
+      } else {
+        sectionHeading.textContent = 'Berkas';
+      }
     }
-    if (visibleFiles.length > 0) {
-      renderFilesList(visibleFiles);
+    if (viewToggle) {
+      viewToggle.hidden = visibleFiles.length === 0;
     }
 
+    renderUnifiedTagGroups(visibleFolders, visibleFiles);
     showState('content');
   }
 
