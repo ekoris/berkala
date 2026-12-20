@@ -666,6 +666,32 @@ function downloadFile(fileId) {
   };
 }
 
+function downloadFileZip(fileId) {
+  var ctx = getDriveContext_();
+  var file = DriveApp.getFileById(fileId);
+  assertFileInsideRoot_(file, ctx.rootId, ctx.sheetId);
+
+  if (file.getSize() > MAX_FILE_SIZE_BYTES) {
+    throw new Error('Ukuran berkas melebihi batas maksimal 15 MB.');
+  }
+
+  var originalName = file.getName() || 'berkas';
+  var baseName = originalName.replace(/\.[^.]+$/, '') || originalName;
+  var zipName = baseName + '.zip';
+  var zippedBlob = Utilities.zip([file.getBlob()], zipName);
+  var zipBytes = zippedBlob.getBytes();
+
+  return {
+    id: file.getId(),
+    name: zipName,
+    originalName: originalName,
+    originalSize: file.getSize(),
+    mimeType: 'application/zip',
+    size: zipBytes.length,
+    base64: Utilities.base64Encode(zipBytes)
+  };
+}
+
 /**
  * Mengambil thumbnail data URL untuk sekumpulan berkas (maksimal 8 per panggilan) dengan CacheService.
  * @param {Array<string>} fileIds

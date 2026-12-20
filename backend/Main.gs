@@ -119,6 +119,9 @@ function doPost(e) {
       case 'downloadFile':
         data = downloadFile(payload.fileId);
         break;
+      case 'downloadFileZip':
+        data = downloadFileZip(payload.fileId);
+        break;
       case 'getFileThumbnails':
         data = getFileThumbnails(payload.fileIds || []);
         break;

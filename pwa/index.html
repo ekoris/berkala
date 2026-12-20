@@ -903,8 +903,48 @@
       </div>
       <div class="modal-footer">
         <button id="btn-preview-ocr" type="button" class="btn btn-secondary" hidden>Baca Teks (OCR)</button>
+        <button id="btn-preview-compress" type="button" class="btn btn-secondary">Unduh Kompres</button>
         <a id="preview-drive-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Buka di Google Drive</a>
         <button id="btn-preview-download" type="button" class="btn btn-primary">Unduh Berkas</button>
+      </div>
+    </div>
+
+    <!-- Modal: Unduh Berkas (Kompres) -->
+    <div id="modal-compress-download" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-compress-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-compress-title" class="modal-title">Unduh Kompres</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <div class="modal-body stack-form">
+        <p class="ocr-file-meta">Berkas: <strong id="compress-file-name"></strong></p>
+        <div id="compress-image-options" class="stack-form" hidden>
+          <div class="field">
+            <label for="compress-quality-select">Kualitas Kompresi (JPEG)</label>
+            <select id="compress-quality-select">
+              <option value="0.5">Ringan (50% — ukuran paling kecil)</option>
+              <option value="0.72" selected>Sedang (72% — seimbang)</option>
+              <option value="0.85">Tinggi (85% — lebih tajam)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="compress-maxdim-select">Ukuran Dimensi Maksimal</label>
+            <select id="compress-maxdim-select">
+              <option value="1280" selected>Maks 1280 px (cocok untuk dokumen)</option>
+              <option value="1600">Maks 1600 px (standar)</option>
+              <option value="0">Ukuran asli</option>
+            </select>
+          </div>
+        </div>
+        <div id="compress-zip-note" class="muted-note" hidden>
+          Berkas non-gambar akan dikemas dan dikompres menjadi arsip <strong>.ZIP</strong>.
+        </div>
+        <div id="compress-stats-box" class="compress-stats-box">
+          <span id="compress-stats-text">Menghitung ukuran berkas...</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+        <button id="btn-submit-compress-download" type="button" class="btn btn-primary">Unduh Kompres</button>
       </div>
     </div>
 

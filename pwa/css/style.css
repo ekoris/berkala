@@ -1831,6 +1831,15 @@ textarea {
   -webkit-user-select: text;
 }
 
+.compress-stats-box {
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
 /* Label Picker & Manager */
 .note-labels-picker {
   display: flex;

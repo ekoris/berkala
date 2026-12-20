@@ -374,6 +374,7 @@
     actions.push(
       { label: 'Atur Tag', onClick: () => openFileTagsModal(file) },
       { label: 'Unduh Berkas', onClick: () => triggerDirectDownload(file) },
+      { label: 'Unduh Kompres', onClick: () => openCompressDownloadModal(file) },
       { label: 'Ubah Nama', onClick: () => openRenameFileModal(file) },
       { label: 'Pindah Folder', onClick: () => openMoveModal('file', file) },
       { label: 'Hapus Berkas', danger: true, onClick: () => confirmDeleteFile(file) }
@@ -1356,6 +1357,180 @@
     }
   }
 
+  /* ---- Unduh Berkas (Kompres) ---- */
+  let compressFile = null;
+  let compressSourceBlob = null;
+  let compressReadyBlob = null;
+  let compressOutputName = '';
+
+  function isImageFile(file) {
+    if (!file) return false;
+    const mime = String(file.mimeType || '').toLowerCase();
+    if (mime.startsWith('image/')) return true;
+    const name = String(file.name || '').toLowerCase();
+    return /\.(png|jpe?g|webp|gif|bmp)$/.test(name);
+  }
+
+  function formatSavingsText(origBytes, nextBytes) {
+    const diff = origBytes - nextBytes;
+    const pct = origBytes > 0 ? Math.round((diff / origBytes) * 100) : 0;
+    if (diff > 0) {
+      return 'Asli: ' + formatBytes(origBytes) + ' → Kompres: ' + formatBytes(nextBytes) + ' (hemat ' + pct + '%)';
+    }
+    return 'Asli: ' + formatBytes(origBytes) + ' → Hasil: ' + formatBytes(nextBytes);
+  }
+
+  function buildCompressedImageBlob(sourceBlob, quality, maxDim) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(sourceBlob);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          if (maxDim > 0 && Math.max(w, h) > maxDim) {
+            const scale = maxDim / Math.max(w, h);
+            w = Math.max(1, Math.round(w * scale));
+            h = Math.max(1, Math.round(h * scale));
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          canvas.toBlob(
+            (outBlob) => {
+              URL.revokeObjectURL(url);
+              if (!outBlob) {
+                reject(new Error('Gagal mengompres gambar.'));
+                return;
+              }
+              resolve({ blob: outBlob, width: w, height: h });
+            },
+            'image/jpeg',
+            quality
+          );
+        } catch (err) {
+          URL.revokeObjectURL(url);
+          reject(err);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Gagal memuat gambar untuk dikompres.'));
+      };
+      img.src = url;
+    });
+  }
+
+  async function recomputeCompressedImage() {
+    if (!compressSourceBlob || !compressFile) return;
+    const statsEl = document.getElementById('compress-stats-text');
+    const submitBtn = document.getElementById('btn-submit-compress-download');
+    const quality = Number(document.getElementById('compress-quality-select').value) || 0.72;
+    const maxDim = Number(document.getElementById('compress-maxdim-select').value) || 0;
+
+    statsEl.textContent = 'Mengompres gambar...';
+    submitBtn.disabled = true;
+
+    try {
+      const result = await buildCompressedImageBlob(compressSourceBlob, quality, maxDim);
+      compressReadyBlob = result.blob;
+      const baseName = (compressFile.name || 'gambar').replace(/\.[^.]+$/, '') || 'gambar';
+      compressOutputName = baseName + '-kompres.jpg';
+      statsEl.textContent =
+        formatSavingsText(compressSourceBlob.size, result.blob.size) +
+        ' • ' +
+        result.width +
+        '×' +
+        result.height +
+        ' px';
+      submitBtn.disabled = false;
+    } catch (err) {
+      statsEl.textContent = err.message || 'Gagal mengompres gambar.';
+      submitBtn.disabled = true;
+    }
+  }
+
+  async function openCompressDownloadModal(file) {
+    if (!file) return;
+    compressFile = file;
+    compressSourceBlob = null;
+    compressReadyBlob = null;
+    compressOutputName = '';
+
+    const isImg = isImageFile(file);
+    document.getElementById('compress-file-name').textContent = file.name;
+    document.getElementById('compress-image-options').hidden = !isImg;
+    document.getElementById('compress-zip-note').hidden = isImg;
+
+    const statsEl = document.getElementById('compress-stats-text');
+    const submitBtn = document.getElementById('btn-submit-compress-download');
+    submitBtn.textContent = isImg ? 'Unduh Gambar Kompres' : 'Unduh .ZIP';
+
+    if (!isImg) {
+      statsEl.textContent = 'Ukuran asli: ' + formatBytes(file.size || 0) + ' (siap dikemas ke .ZIP)';
+      submitBtn.disabled = false;
+      window.BerKalaApp.openModal('modal-compress-download');
+      return;
+    }
+
+    statsEl.textContent = 'Mengunduh berkas untuk dikompres...';
+    submitBtn.disabled = true;
+    window.BerKalaApp.openModal('modal-compress-download');
+
+    try {
+      const data = await window.BerKalaApi.callApi('downloadFile', { fileId: file.id });
+      compressSourceBlob = base64ToBlob(data.base64, data.mimeType || 'image/jpeg');
+      compressFile = data;
+      await recomputeCompressedImage();
+    } catch (err) {
+      statsEl.textContent = err.message || 'Gagal memuat berkas.';
+      submitBtn.disabled = true;
+    }
+  }
+
+  async function submitCompressDownload() {
+    if (!compressFile) return;
+    const btn = document.getElementById('btn-submit-compress-download');
+    const statsEl = document.getElementById('compress-stats-text');
+
+    if (isImageFile(compressFile)) {
+      if (!compressReadyBlob) return;
+      const url = URL.createObjectURL(compressReadyBlob);
+      triggerBlobDownload(url, compressOutputName || 'gambar-kompres.jpg');
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      window.BerKalaApp.showToast('Gambar kompres berhasil diunduh.');
+      window.BerKalaApp.closeModal();
+      return;
+    }
+
+    btn.disabled = true;
+    const prevText = btn.textContent;
+    btn.textContent = 'Mengompres...';
+    statsEl.textContent = 'Membuat arsip .ZIP di server...';
+
+    try {
+      const data = await window.BerKalaApi.callApi('downloadFileZip', { fileId: compressFile.id });
+      const blob = base64ToBlob(data.base64, 'application/zip');
+      const url = URL.createObjectURL(blob);
+      triggerBlobDownload(url, data.name || 'berkas.zip');
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      window.BerKalaApp.showToast(
+        formatSavingsText(data.originalSize || compressFile.size || 0, data.size || blob.size)
+      );
+      window.BerKalaApp.closeModal();
+    } catch (err) {
+      statsEl.textContent = err.message || 'Gagal mengompres berkas ke .ZIP.';
+      window.BerKalaApp.showToast(err.message || 'Gagal mengompres berkas.', true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = prevText;
+    }
+  }
+
   function bindEvents() {
     syncViewToggleUi();
     document.getElementById('btn-files-view-list').addEventListener('click', () => setViewMode('list'));
@@ -1408,6 +1583,16 @@
         openOcrModal(state.activePreviewMeta);
       }
     });
+
+    document.getElementById('btn-preview-compress').addEventListener('click', () => {
+      if (state.activePreviewMeta) {
+        openCompressDownloadModal(state.activePreviewMeta);
+      }
+    });
+
+    document.getElementById('compress-quality-select').addEventListener('change', recomputeCompressedImage);
+    document.getElementById('compress-maxdim-select').addEventListener('change', recomputeCompressedImage);
+    document.getElementById('btn-submit-compress-download').addEventListener('click', submitCompressDownload);
 
     document.getElementById('btn-preview-rotate-left').addEventListener('click', () => rotatePreview(-90));
     document.getElementById('btn-preview-rotate-right').addEventListener('click', () => rotatePreview(90));
