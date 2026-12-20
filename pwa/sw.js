@@ -9,6 +9,7 @@ const SHELL_ASSETS = [
   './js/api.js?v=1.12.4',
   './js/auth.js?v=1.12.4',
   './js/files.js?v=1.12.4',
+  './js/pdf.js?v=1.12.4',
   './js/notes.js?v=1.12.4',
   './js/bills.js?v=1.12.4',
   './js/agenda.js?v=1.12.4',

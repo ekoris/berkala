@@ -90,6 +90,15 @@
           </svg>
           <span>Berkas</span>
         </button>
+        <button type="button" class="nav-item" data-tab="pdf">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <path d="M12 18v-6"/>
+            <path d="M9 15h6"/>
+          </svg>
+          <span>Gabung PDF</span>
+        </button>
         <button type="button" class="nav-item" data-tab="notes">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
@@ -300,6 +309,67 @@
               <button id="btn-selection-select-all" type="button" class="btn btn-secondary btn-sm">Semua</button>
               <button id="btn-selection-cancel" type="button" class="btn btn-secondary btn-sm">Batal</button>
               <button id="btn-selection-export-pdf" type="button" class="btn btn-primary btn-sm" disabled>Gabung PDF</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: GABUNG PDF -->
+        <section id="view-pdf" class="tab-view" hidden>
+          <div class="pdf-tool-container">
+            <div class="card pdf-tool-card">
+              <div class="section-heading-row">
+                <div>
+                  <h2 class="section-heading">Gabung Gambar &amp; PDF</h2>
+                  <p class="muted-note">Pilih beberapa gambar atau PDF dari perangkat maupun Google Drive, atur urutannya, lalu unduh menjadi 1 file PDF.</p>
+                </div>
+                <span id="pdf-tool-count" class="file-tag-group-count">0 berkas</span>
+              </div>
+
+              <label class="dropzone pdf-tool-dropzone" for="pdf-tool-file-input" id="pdf-tool-dropzone">
+                <input id="pdf-tool-file-input" type="file" multiple accept="image/*,application/pdf,.pdf" hidden>
+                <span class="dropzone-title">Pilih banyak gambar/PDF atau seret ke sini</span>
+                <span class="dropzone-sub">Maksimal 15 MB per berkas (JPG, PNG, WEBP, PDF)</span>
+              </label>
+
+              <div class="pdf-tool-source-actions">
+                <button id="btn-pdf-pick-drive" type="button" class="btn btn-secondary">Ambil dari Berkas Drive</button>
+                <button id="btn-pdf-tool-clear" type="button" class="btn btn-secondary" disabled>Bersihkan Daftar</button>
+              </div>
+            </div>
+
+            <div class="card pdf-tool-card">
+              <h3 class="section-heading">Urutan Halaman</h3>
+              <p id="pdf-tool-empty" class="muted-note">Belum ada berkas. Tambahkan gambar/PDF dari perangkat atau Google Drive di atas.</p>
+              <div id="pdf-tool-list" class="pdf-queue-list" hidden></div>
+            </div>
+
+            <div class="card pdf-tool-card">
+              <h3 class="section-heading">Pengaturan PDF</h3>
+              <div class="pdf-settings-grid">
+                <div class="field">
+                  <label for="pdf-tool-name">Nama File PDF</label>
+                  <input id="pdf-tool-name" type="text" value="gabungan-berkala.pdf" placeholder="Contoh: dokumen-keluarga.pdf">
+                </div>
+                <div class="field">
+                  <label for="pdf-tool-layout">Ukuran Halaman (Gambar)</label>
+                  <select id="pdf-tool-layout">
+                    <option value="a4" selected>A4 (otomatis portrait / landscape)</option>
+                    <option value="fit">Ikuti ukuran asli gambar</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="pdf-tool-quality">Kualitas Gambar</label>
+                  <select id="pdf-tool-quality">
+                    <option value="0.9">Tinggi (90% — tajam)</option>
+                    <option value="0.75" selected>Sedang (75% — seimbang)</option>
+                    <option value="0.55">Ringan (55% — hemat ukuran)</option>
+                  </select>
+                </div>
+              </div>
+              <p id="pdf-tool-progress" class="muted-note" hidden></p>
+              <div class="settings-form-actions">
+                <button id="btn-pdf-tool-generate" type="button" class="btn btn-primary" disabled>Generate &amp; Unduh PDF</button>
+              </div>
             </div>
           </div>
         </section>
@@ -774,6 +844,15 @@
         </svg>
         <span>Berkas</span>
       </button>
+      <button type="button" class="bottom-nav-item" data-tab="pdf">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <path d="M12 18v-6"/>
+          <path d="M9 15h6"/>
+        </svg>
+        <span>PDF</span>
+      </button>
       <button type="button" class="bottom-nav-item" data-tab="notes">
         <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
@@ -937,6 +1016,33 @@
         <button id="btn-preview-compress" type="button" class="btn btn-secondary">Unduh Kompres</button>
         <a id="preview-drive-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Buka di Google Drive</a>
         <button id="btn-preview-download" type="button" class="btn btn-primary">Unduh Berkas</button>
+      </div>
+    </div>
+
+    <!-- Modal: Ambil Berkas Drive untuk Gabung PDF -->
+    <div id="modal-pdf-drive-picker" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="modal-pdf-drive-picker-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-pdf-drive-picker-title" class="modal-title">Ambil Berkas dari Drive</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <div class="modal-body stack-form">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input id="pdf-drive-search-input" type="search" placeholder="Cari gambar atau PDF di Drive...">
+        </div>
+        <div id="pdf-drive-picker-loading" class="state-box" hidden>
+          <div class="spinner" aria-hidden="true"></div>
+          <p>Memuat berkas dari Google Drive...</p>
+        </div>
+        <p id="pdf-drive-picker-empty" class="muted-note" hidden>Tidak ada gambar atau PDF ditemukan. Coba ketik kata kunci pencarian.</p>
+        <div id="pdf-drive-picker-list" class="pdf-drive-picker-list" hidden></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+        <button id="btn-pdf-drive-confirm" type="button" class="btn btn-primary" disabled>Tambahkan</button>
       </div>
     </div>
 
@@ -1458,6 +1564,7 @@
   <script src="./js/api.js?v=1.12.4"></script>
   <script src="./js/auth.js?v=1.12.4"></script>
   <script src="./js/files.js?v=1.12.4"></script>
+  <script src="./js/pdf.js?v=1.12.4"></script>
   <script src="./js/notes.js?v=1.12.4"></script>
   <script src="./js/bills.js?v=1.12.4"></script>
   <script src="./js/agenda.js?v=1.12.4"></script>

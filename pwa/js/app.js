@@ -19,6 +19,7 @@
 
   const TAB_TITLES = {
     files: 'Berkas Keluarga',
+    pdf: 'Gabung PDF',
     notes: 'Catatan Keluarga',
     bills: 'Tagihan Bulanan',
     agenda: 'Agenda Keluarga',
@@ -28,6 +29,7 @@
 
   const TAB_ROUTES = {
     files: '/berkas',
+    pdf: '/gabung-pdf',
     notes: '/catatan',
     bills: '/tagihan',
     agenda: '/agenda',
@@ -38,6 +40,8 @@
   const ROUTE_TO_TAB = {
     '/berkas': 'files',
     '/files': 'files',
+    '/gabung-pdf': 'pdf',
+    '/pdf': 'pdf',
     '/catatan': 'notes',
     '/notes': 'notes',
     '/tagihan': 'bills',
@@ -1000,6 +1004,9 @@
       });
     }
     window.BerKalaFiles.bindEvents();
+    if (window.BerKalaPdf) {
+      window.BerKalaPdf.bindEvents();
+    }
     window.BerKalaNotes.bindEvents();
     window.BerKalaBills.bindEvents();
     window.BerKalaAgenda.bindEvents();
