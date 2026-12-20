@@ -1031,13 +1031,17 @@
             <circle cx="11" cy="11" r="8"/>
             <line x1="21" y1="21" x2="16.65" y2="16.65"/>
           </svg>
-          <input id="pdf-drive-search-input" type="search" placeholder="Cari gambar atau PDF di Drive...">
+          <input id="pdf-drive-search-input" type="search" placeholder="Cari gambar atau PDF di seluruh Berkas...">
+        </div>
+        <div id="pdf-drive-breadcrumb-bar" class="pdf-drive-breadcrumb-bar" hidden>
+          <button id="btn-pdf-drive-back" type="button" class="btn btn-secondary btn-sm">← Kembali</button>
+          <span id="pdf-drive-current-path" class="pdf-drive-current-path">BerKala</span>
         </div>
         <div id="pdf-drive-picker-loading" class="state-box" hidden>
           <div class="spinner" aria-hidden="true"></div>
           <p>Memuat berkas dari Google Drive...</p>
         </div>
-        <p id="pdf-drive-picker-empty" class="muted-note" hidden>Tidak ada gambar atau PDF ditemukan. Coba ketik kata kunci pencarian.</p>
+        <p id="pdf-drive-picker-empty" class="muted-note" hidden>Folder ini belum berisi gambar atau PDF.</p>
         <div id="pdf-drive-picker-list" class="pdf-drive-picker-list" hidden></div>
       </div>
       <div class="modal-footer">

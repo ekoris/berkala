@@ -2270,6 +2270,47 @@ textarea {
   cursor: pointer;
 }
 
+.pdf-drive-breadcrumb-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pdf-drive-current-path {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-drive-folder-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pdf-drive-folder-item:hover {
+  border-color: var(--primary);
+}
+
+.pdf-drive-folder-item .folder-icon {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  color: var(--primary);
+}
+
 /* Label Picker & Manager */
 .note-labels-picker {
   display: flex;

@@ -9,6 +9,8 @@
   let dragFromIdx = -1;
   let drivePickerSelected = new Map();
   let driveSearchTimer = null;
+  let drivePickerFolderId = '';
+  let drivePickerParentId = '';
 
   function ensurePdfLibLoaded() {
     if (window.PDFLib) {
@@ -404,16 +406,47 @@
     btn.textContent = n > 0 ? 'Tambahkan (' + n + ')' : 'Tambahkan';
   }
 
-  function renderDrivePickerFiles(files) {
+  function renderDrivePickerEntries(folders, files, isSearching) {
     const listEl = document.getElementById('pdf-drive-picker-list');
     const emptyEl = document.getElementById('pdf-drive-picker-empty');
     listEl.innerHTML = '';
 
-    const supported = (files || []).filter((f) => isSupportedFile(f.mimeType, f.name));
-    emptyEl.hidden = supported.length > 0;
-    listEl.hidden = supported.length === 0;
+    const folderList = isSearching ? [] : (folders || []);
+    const supportedFiles = (files || []).filter((f) => isSupportedFile(f.mimeType, f.name));
+    const hasAny = folderList.length > 0 || supportedFiles.length > 0;
 
-    supported.forEach((file) => {
+    emptyEl.hidden = hasAny;
+    emptyEl.textContent = isSearching
+      ? 'Tidak ada gambar atau PDF yang cocok dengan pencarian.'
+      : 'Folder ini belum berisi gambar atau PDF.';
+    listEl.hidden = !hasAny;
+
+    folderList.forEach((folder) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pdf-drive-folder-item';
+      btn.innerHTML =
+        '<svg class="folder-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z"/></svg>';
+
+      const meta = document.createElement('span');
+      meta.className = 'pdf-queue-info';
+      const nameEl = document.createElement('span');
+      nameEl.className = 'pdf-queue-name';
+      nameEl.textContent = folder.name;
+      meta.appendChild(nameEl);
+
+      if (folder.tags && folder.tags.length > 0) {
+        const tagEl = document.createElement('span');
+        tagEl.className = 'pdf-queue-meta';
+        tagEl.textContent = '#' + folder.tags[0];
+        meta.appendChild(tagEl);
+      }
+      btn.appendChild(meta);
+      btn.addEventListener('click', () => loadDrivePickerFolder(folder.id));
+      listEl.appendChild(btn);
+    });
+
+    supportedFiles.forEach((file) => {
       const row = document.createElement('label');
       row.className = 'pdf-drive-picker-item';
 
@@ -438,7 +471,11 @@
       nameEl.textContent = file.name;
       const subEl = document.createElement('span');
       subEl.className = 'pdf-queue-meta';
-      subEl.textContent = (file.folderPath ? file.folderPath + ' • ' : '') + formatBytes(file.size);
+      const parts = [];
+      if (file.folderPath) parts.push(file.folderPath);
+      if (file.tags && file.tags.length > 0) parts.push('#' + file.tags[0]);
+      parts.push(formatBytes(file.size));
+      subEl.textContent = parts.join(' • ');
       meta.append(nameEl, subEl);
 
       row.append(cb, badge, meta);
@@ -446,20 +483,35 @@
     });
   }
 
-  async function searchDriveForPicker(query) {
+  async function loadDrivePickerFolder(folderId) {
     const loadingEl = document.getElementById('pdf-drive-picker-loading');
     const listEl = document.getElementById('pdf-drive-picker-list');
     const emptyEl = document.getElementById('pdf-drive-picker-empty');
+    const bar = document.getElementById('pdf-drive-breadcrumb-bar');
+    const pathEl = document.getElementById('pdf-drive-current-path');
+    const backBtn = document.getElementById('btn-pdf-drive-back');
+
     loadingEl.hidden = false;
     listEl.hidden = true;
     emptyEl.hidden = true;
 
     try {
-      const q = String(query || '').trim();
-      const data = q
-        ? await window.BerKalaApi.callApi('searchDrive', { query: q, tag: '' })
-        : await window.BerKalaApi.callApi('listFolder', { folderId: '' });
-      renderDrivePickerFiles(data.files || []);
+      const data = await window.BerKalaApi.callApi('listFolder', {
+        folderId: folderId || ''
+      });
+      const current = data.currentFolder || {};
+      const crumbs = Array.isArray(data.breadcrumbs) ? data.breadcrumbs : [];
+      drivePickerFolderId = current.id || '';
+      drivePickerParentId = crumbs.length >= 2 ? crumbs[crumbs.length - 2].id : '';
+
+      if (bar && pathEl && backBtn) {
+        const isRoot = Boolean(current.isRoot);
+        bar.hidden = isRoot;
+        backBtn.hidden = isRoot;
+        pathEl.textContent = crumbs.map((c) => c.name).join(' / ') || 'BerKala';
+      }
+
+      renderDrivePickerEntries(data.folders || [], data.files || [], false);
     } catch (err) {
       emptyEl.textContent = err.message || 'Gagal memuat berkas dari Google Drive.';
       emptyEl.hidden = false;
@@ -468,13 +520,42 @@
     }
   }
 
+  async function searchDriveForPicker(query) {
+    const q = String(query || '').trim();
+    if (!q) {
+      return loadDrivePickerFolder(drivePickerFolderId);
+    }
+
+    const loadingEl = document.getElementById('pdf-drive-picker-loading');
+    const listEl = document.getElementById('pdf-drive-picker-list');
+    const emptyEl = document.getElementById('pdf-drive-picker-empty');
+    const bar = document.getElementById('pdf-drive-breadcrumb-bar');
+    if (bar) bar.hidden = true;
+
+    loadingEl.hidden = false;
+    listEl.hidden = true;
+    emptyEl.hidden = true;
+
+    try {
+      const data = await window.BerKalaApi.callApi('searchDrive', { query: q, tag: '' });
+      renderDrivePickerEntries([], data.files || [], true);
+    } catch (err) {
+      emptyEl.textContent = err.message || 'Gagal mencari berkas di Google Drive.';
+      emptyEl.hidden = false;
+    } finally {
+      loadingEl.hidden = true;
+    }
+  }
+
   function openDrivePickerModal() {
     drivePickerSelected = new Map();
+    drivePickerFolderId = '';
+    drivePickerParentId = '';
     syncDrivePickerButton();
     const input = document.getElementById('pdf-drive-search-input');
     input.value = '';
     window.BerKalaApp.openModal('modal-pdf-drive-picker');
-    searchDriveForPicker('');
+    loadDrivePickerFolder('');
   }
 
   function confirmDrivePickerSelection() {
@@ -528,6 +609,9 @@
     document.getElementById('btn-pdf-tool-clear').addEventListener('click', clearQueue);
     document.getElementById('btn-pdf-tool-generate').addEventListener('click', generateMergedPdf);
     document.getElementById('btn-pdf-drive-confirm').addEventListener('click', confirmDrivePickerSelection);
+    document.getElementById('btn-pdf-drive-back').addEventListener('click', () => {
+      loadDrivePickerFolder(drivePickerParentId || '');
+    });
 
     const driveSearch = document.getElementById('pdf-drive-search-input');
     driveSearch.addEventListener('input', () => {
