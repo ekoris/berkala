@@ -63,19 +63,26 @@
     return bytes;
   }
 
-  function imageSourceToJpegBytes(sourceBlob, quality) {
+  function imageSourceToJpegBytes(sourceBlob, quality, maxDim) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(sourceBlob);
       const img = new Image();
       img.onload = () => {
         try {
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          if (maxDim > 0 && Math.max(w, h) > maxDim) {
+            const scale = maxDim / Math.max(w, h);
+            w = Math.max(1, Math.round(w * scale));
+            h = Math.max(1, Math.round(h * scale));
+          }
           const canvas = document.createElement('canvas');
-          canvas.width = img.naturalWidth || img.width;
-          canvas.height = img.naturalHeight || img.height;
+          canvas.width = w;
+          canvas.height = h;
           const ctx = canvas.getContext('2d');
           ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(img, 0, 0);
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
           canvas.toBlob(
             async (jpgBlob) => {
               URL.revokeObjectURL(url);
@@ -297,6 +304,48 @@
     renderQueue();
   }
 
+  async function buildMergedPdfBytes(PDFLib, rawEntries, layout, quality, maxDim) {
+    const outDoc = await PDFLib.PDFDocument.create();
+
+    for (let i = 0; i < rawEntries.length; i++) {
+      const entry = rawEntries[i];
+      if (isPdfFile(entry.mime, entry.name)) {
+        const srcDoc = await PDFLib.PDFDocument.load(entry.rawBytes);
+        const pages = await outDoc.copyPages(srcDoc, srcDoc.getPageIndices());
+        pages.forEach((p) => outDoc.addPage(p));
+      } else {
+        const blob = new Blob([entry.rawBytes], { type: entry.mime || 'image/jpeg' });
+        const jpgBytes = await imageSourceToJpegBytes(blob, quality, maxDim);
+        const embeddedImg = await outDoc.embedJpg(jpgBytes);
+        const imgW = embeddedImg.width;
+        const imgH = embeddedImg.height;
+
+        if (layout === 'fit') {
+          const page = outDoc.addPage([imgW, imgH]);
+          page.drawImage(embeddedImg, { x: 0, y: 0, width: imgW, height: imgH });
+        } else {
+          const isLandscape = imgW > imgH;
+          const pageW = isLandscape ? 841.89 : 595.28;
+          const pageH = isLandscape ? 595.28 : 841.89;
+          const margin = 20;
+          const scale = Math.min((pageW - margin * 2) / imgW, (pageH - margin * 2) / imgH);
+          const drawW = imgW * scale;
+          const drawH = imgH * scale;
+          const page = outDoc.addPage([pageW, pageH]);
+          page.drawImage(embeddedImg, {
+            x: (pageW - drawW) / 2,
+            y: (pageH - drawH) / 2,
+            width: drawW,
+            height: drawH
+          });
+        }
+      }
+    }
+
+    const pdfBytes = await outDoc.save();
+    return { pdfBytes: pdfBytes, pageCount: outDoc.getPageCount() };
+  }
+
   async function generateMergedPdf() {
     if (queueItems.length === 0) {
       window.BerKalaApp.showToast('Tambahkan minimal 1 gambar atau PDF.', true);
@@ -306,7 +355,8 @@
     let outName = (document.getElementById('pdf-tool-name').value || '').trim() || 'gabungan-berkala.pdf';
     if (!/\.pdf$/i.test(outName)) outName += '.pdf';
     const layout = document.getElementById('pdf-tool-layout').value;
-    const quality = Number(document.getElementById('pdf-tool-quality').value) || 0.75;
+    const baseQuality = Number(document.getElementById('pdf-tool-quality').value) || 0.75;
+    const targetBytes = Number(document.getElementById('pdf-tool-target-size').value) || 0;
 
     const genBtn = document.getElementById('btn-pdf-tool-generate');
     const progressEl = document.getElementById('pdf-tool-progress');
@@ -317,12 +367,13 @@
 
     try {
       const PDFLib = await ensurePdfLibLoaded();
-      const outDoc = await PDFLib.PDFDocument.create();
+      const rawEntries = [];
 
+      // Unduh/baca semua berkas sumber sekali saja (agar retry kompres tidak download ulang)
       for (let i = 0; i < queueItems.length; i++) {
         const item = queueItems[i];
         progressEl.textContent =
-          'Memproses (' + (i + 1) + '/' + queueItems.length + '): ' + item.name;
+          'Membaca berkas (' + (i + 1) + '/' + queueItems.length + '): ' + item.name;
 
         let rawBytes;
         let mime = String(item.mimeType || '').toLowerCase();
@@ -337,43 +388,53 @@
           mime = String(data.mimeType || mime).toLowerCase();
           fileName = data.name || fileName;
         }
+        rawEntries.push({ name: fileName, mime: mime, rawBytes: rawBytes });
+      }
 
-        if (isPdfFile(mime, fileName)) {
-          const srcDoc = await PDFLib.PDFDocument.load(rawBytes);
-          const pages = await outDoc.copyPages(srcDoc, srcDoc.getPageIndices());
-          pages.forEach((p) => outDoc.addPage(p));
+      const hasImages = rawEntries.some((e) => !isPdfFile(e.mime, e.name));
+      const presets =
+        targetBytes > 0 && hasImages
+          ? [
+              { maxDim: 0, quality: baseQuality },
+              { maxDim: 1600, quality: Math.min(baseQuality, 0.72) },
+              { maxDim: 1280, quality: 0.62 },
+              { maxDim: 1024, quality: 0.5 },
+              { maxDim: 800, quality: 0.4 },
+              { maxDim: 640, quality: 0.32 }
+            ]
+          : [{ maxDim: 0, quality: baseQuality }];
+
+      let result = null;
+      for (let p = 0; p < presets.length; p++) {
+        const preset = presets[p];
+        if (p === 0) {
+          progressEl.textContent = 'Menggabungkan halaman PDF...';
         } else {
-          const blob = new Blob([rawBytes], { type: mime || 'image/jpeg' });
-          const jpgBytes = await imageSourceToJpegBytes(blob, quality);
-          const embeddedImg = await outDoc.embedJpg(jpgBytes);
-          const imgW = embeddedImg.width;
-          const imgH = embeddedImg.height;
+          progressEl.textContent =
+            'Ukuran ' +
+            formatBytes(result.pdfBytes.length) +
+            ' > ' +
+            formatBytes(targetBytes) +
+            ', mengompres ulang (' +
+            preset.maxDim +
+            ' px, ' +
+            Math.round(preset.quality * 100) +
+            '%)...';
+        }
 
-          if (layout === 'fit') {
-            const page = outDoc.addPage([imgW, imgH]);
-            page.drawImage(embeddedImg, { x: 0, y: 0, width: imgW, height: imgH });
-          } else {
-            const isLandscape = imgW > imgH;
-            const pageW = isLandscape ? 841.89 : 595.28;
-            const pageH = isLandscape ? 595.28 : 841.89;
-            const margin = 20;
-            const scale = Math.min((pageW - margin * 2) / imgW, (pageH - margin * 2) / imgH);
-            const drawW = imgW * scale;
-            const drawH = imgH * scale;
-            const page = outDoc.addPage([pageW, pageH]);
-            page.drawImage(embeddedImg, {
-              x: (pageW - drawW) / 2,
-              y: (pageH - drawH) / 2,
-              width: drawW,
-              height: drawH
-            });
-          }
+        result = await buildMergedPdfBytes(
+          PDFLib,
+          rawEntries,
+          layout,
+          preset.quality,
+          preset.maxDim
+        );
+        if (targetBytes <= 0 || result.pdfBytes.length <= targetBytes) {
+          break;
         }
       }
 
-      progressEl.textContent = 'Menyimpan file PDF...';
-      const pdfBytes = await outDoc.save();
-      const outBlob = new Blob([pdfBytes], { type: 'application/pdf' });
+      const outBlob = new Blob([result.pdfBytes], { type: 'application/pdf' });
       const url = URL.createObjectURL(outBlob);
       const a = document.createElement('a');
       a.href = url;
@@ -383,10 +444,25 @@
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 15000);
 
-      progressEl.textContent =
-        'Selesai! ' + outDoc.getPageCount() + ' halaman • ' + formatBytes(outBlob.size);
+      const hitTarget = targetBytes > 0 && outBlob.size > targetBytes;
+      const summary = hitTarget
+        ? 'Selesai! ' +
+          result.pageCount +
+          ' halaman • ' +
+          formatBytes(outBlob.size) +
+          ' (ukuran minimal tercapai, melebihi target ' +
+          formatBytes(targetBytes) +
+          ')'
+        : 'Selesai! ' +
+          result.pageCount +
+          ' halaman • ' +
+          formatBytes(outBlob.size) +
+          (targetBytes > 0 ? ' (sesuai target ≤ ' + formatBytes(targetBytes) + ')' : '');
+
+      progressEl.textContent = summary;
       window.BerKalaApp.showToast(
-        'PDF berhasil dibuat (' + outDoc.getPageCount() + ' halaman): ' + outName
+        'PDF berhasil dibuat (' + formatBytes(outBlob.size) + '): ' + outName,
+        hitTarget
       );
     } catch (err) {
       progressEl.textContent = err.message || 'Gagal membuat PDF.';
