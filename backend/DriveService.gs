@@ -725,6 +725,45 @@ function isOcrSupportedMime_(mimeType, name) {
   return /\.(pdf|png|jpe?g|webp|gif|bmp|tiff?)$/.test(cleanName);
 }
 
+function buildOcrJson_(fileId, fileName, mimeType, rawText) {
+  var text = String(rawText || '');
+  var lines = text
+    .split('\n')
+    .map(function (line) {
+      return line.trim();
+    })
+    .filter(Boolean);
+
+  var fields = {};
+  lines.forEach(function (line) {
+    var colonIdx = line.indexOf(':');
+    if (colonIdx > 0 && colonIdx <= 40) {
+      var key = line.slice(0, colonIdx).trim();
+      var val = line.slice(colonIdx + 1).trim();
+      if (key && val && !/^https?$/i.test(key)) {
+        if (!Object.prototype.hasOwnProperty.call(fields, key)) {
+          fields[key] = val;
+        } else if (Array.isArray(fields[key])) {
+          fields[key].push(val);
+        } else {
+          fields[key] = [fields[key], val];
+        }
+      }
+    }
+  });
+
+  return {
+    file: {
+      id: fileId,
+      name: fileName,
+      mimeType: mimeType
+    },
+    fields: fields,
+    lines: lines,
+    rawText: text
+  };
+}
+
 /**
  * Mengekstrak teks dari berkas gambar atau PDF menggunakan OCR Google Drive API v3.
  * Salinan Google Doc sementara langsung dihapus permanen setelah teks diekspor.
@@ -751,11 +790,13 @@ function extractFileOcr(fileId, forceRefresh) {
   if (!forceRefresh) {
     var cachedText = cache.get(cacheKey);
     if (cachedText !== null) {
+      var cachedJson = buildOcrJson_(file.getId(), fileName, mimeType, cachedText);
       return {
         id: file.getId(),
         name: fileName,
         mimeType: mimeType,
         text: cachedText,
+        json: cachedJson,
         charCount: cachedText.length,
         cached: true
       };
@@ -831,11 +872,13 @@ function extractFileOcr(fileId, forceRefresh) {
       cache.put(cacheKey, cleanedText, 21600);
     }
 
+    var ocrJson = buildOcrJson_(file.getId(), fileName, mimeType, cleanedText);
     return {
       id: file.getId(),
       name: fileName,
       mimeType: mimeType,
       text: cleanedText,
+      json: ocrJson,
       charCount: cleanedText.length,
       cached: false
     };

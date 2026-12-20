@@ -1281,18 +1281,36 @@
         fileId: file.id,
         forceRefresh: Boolean(forceRefresh)
       });
-      const text = String((data && data.text) || '');
+      const rawText = String((data && data.text) || '');
+      const ocrJson =
+        data && data.json
+          ? data.json
+          : {
+              file: {
+                id: file.id,
+                name: file.name,
+                mimeType: file.mimeType || ''
+              },
+              fields: {},
+              lines: rawText
+                .split('\n')
+                .map((l) => l.trim())
+                .filter(Boolean),
+              rawText: rawText
+            };
+      const jsonOutput = JSON.stringify(ocrJson, null, 2);
       const textarea = document.getElementById('ocr-result-textarea');
-      textarea.value = text;
+      textarea.value = jsonOutput;
 
-      const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-      statsEl.textContent = text
-        ? '(' + words + ' kata • ' + text.length + ' karakter)'
+      const fieldCount = Object.keys(ocrJson.fields || {}).length;
+      const lineCount = Array.isArray(ocrJson.lines) ? ocrJson.lines.length : 0;
+      statsEl.textContent = rawText
+        ? '(' + fieldCount + ' field • ' + lineCount + ' baris)'
         : '(tidak ada teks terdeteksi)';
       statsEl.hidden = false;
 
       setOcrViewState('result');
-      document.getElementById('btn-ocr-copy').disabled = !text;
+      document.getElementById('btn-ocr-copy').disabled = !jsonOutput;
     } catch (err) {
       setOcrViewState('error', err.message || 'Gagal membaca teks OCR dari berkas.');
     }
