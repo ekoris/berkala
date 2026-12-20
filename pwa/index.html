@@ -1013,6 +1013,7 @@
       </div>
       <div class="modal-footer">
         <button id="btn-preview-ocr" type="button" class="btn btn-secondary" hidden>Baca Teks (OCR)</button>
+        <button id="btn-preview-to-pdf" type="button" class="btn btn-secondary" hidden>Unduh PDF</button>
         <button id="btn-preview-compress" type="button" class="btn btn-secondary">Unduh Kompres</button>
         <a id="preview-drive-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Buka di Google Drive</a>
         <button id="btn-preview-download" type="button" class="btn btn-primary">Unduh Berkas</button>
@@ -1090,11 +1091,19 @@
         <p class="ocr-file-meta">Berkas: <strong id="compress-file-name"></strong></p>
         <div id="compress-image-options" class="stack-form" hidden>
           <div class="field">
-            <label for="compress-quality-select">Kualitas Kompresi (JPEG)</label>
+            <label for="compress-format-select">Format Unduhan</label>
+            <select id="compress-format-select">
+              <option value="jpeg" selected>Gambar (JPEG)</option>
+              <option value="pdf">Dokumen PDF (.pdf)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="compress-quality-select">Kualitas Gambar</label>
             <select id="compress-quality-select">
-              <option value="0.5">Ringan (50% — ukuran paling kecil)</option>
-              <option value="0.72" selected>Sedang (72% — seimbang)</option>
-              <option value="0.85">Tinggi (85% — lebih tajam)</option>
+              <option value="0.5">Kompres Ringan (50% — paling kecil)</option>
+              <option value="0.72" selected>Kompres Sedang (72% — seimbang)</option>
+              <option value="0.85">Tinggi (85% — tajam)</option>
+              <option value="0.95">Jernih (95% — mendekati asli)</option>
             </select>
           </div>
           <div class="field">
@@ -1103,6 +1112,13 @@
               <option value="1280" selected>Maks 1280 px (cocok untuk dokumen)</option>
               <option value="1600">Maks 1600 px (standar)</option>
               <option value="0">Ukuran asli</option>
+            </select>
+          </div>
+          <div id="compress-pdf-layout-field" class="field" hidden>
+            <label for="compress-pdf-layout-select">Ukuran Halaman PDF</label>
+            <select id="compress-pdf-layout-select">
+              <option value="a4" selected>A4 (otomatis portrait / landscape)</option>
+              <option value="fit">Ikuti ukuran asli gambar</option>
             </select>
           </div>
         </div>

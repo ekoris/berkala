@@ -483,7 +483,15 @@
     actions.push(
       { label: 'Atur Tag', onClick: () => openFileTagsModal(file) },
       { label: 'Unduh Berkas', onClick: () => triggerDirectDownload(file) },
-      { label: 'Unduh Kompres', onClick: () => openCompressDownloadModal(file) },
+      { label: 'Unduh Kompres', onClick: () => openCompressDownloadModal(file, 'jpeg') }
+    );
+    if (isImageFile(file)) {
+      actions.push({
+        label: 'Unduh sebagai PDF',
+        onClick: () => openCompressDownloadModal(file, 'pdf')
+      });
+    }
+    actions.push(
       { label: 'Ubah Nama', onClick: () => openRenameFileModal(file) },
       { label: 'Pindah Folder', onClick: () => openMoveModal('file', file) },
       { label: 'Hapus Berkas', danger: true, onClick: () => confirmDeleteFile(file) }
@@ -1773,6 +1781,10 @@
     if (ocrBtn) {
       ocrBtn.hidden = !isOcrSupportedFile(file);
     }
+    const toPdfBtn = document.getElementById('btn-preview-to-pdf');
+    if (toPdfBtn) {
+      toPdfBtn.hidden = !isImageFile(file);
+    }
     const imgControls = document.getElementById('preview-image-controls');
     if (imgControls) {
       imgControls.hidden = true;
@@ -2022,28 +2034,47 @@
     });
   }
 
+  function syncCompressFormatUi() {
+    const isImg = isImageFile(compressFile);
+    const fmtEl = document.getElementById('compress-format-select');
+    const format = fmtEl ? fmtEl.value : 'jpeg';
+    const layoutField = document.getElementById('compress-pdf-layout-field');
+    const submitBtn = document.getElementById('btn-submit-compress-download');
+    if (layoutField) {
+      layoutField.hidden = !isImg || format !== 'pdf';
+    }
+    if (submitBtn) {
+      if (!isImg) submitBtn.textContent = 'Unduh .ZIP';
+      else submitBtn.textContent = format === 'pdf' ? 'Unduh PDF' : 'Unduh Gambar Kompres';
+    }
+  }
+
   async function recomputeCompressedImage() {
     if (!compressSourceBlob || !compressFile) return;
     const statsEl = document.getElementById('compress-stats-text');
     const submitBtn = document.getElementById('btn-submit-compress-download');
     const quality = Number(document.getElementById('compress-quality-select').value) || 0.72;
     const maxDim = Number(document.getElementById('compress-maxdim-select').value) || 0;
+    const format = document.getElementById('compress-format-select').value || 'jpeg';
 
-    statsEl.textContent = 'Mengompres gambar...';
+    syncCompressFormatUi();
+    statsEl.textContent = 'Memproses gambar...';
     submitBtn.disabled = true;
 
     try {
       const result = await buildCompressedImageBlob(compressSourceBlob, quality, maxDim);
       compressReadyBlob = result.blob;
       const baseName = (compressFile.name || 'gambar').replace(/\.[^.]+$/, '') || 'gambar';
-      compressOutputName = baseName + '-kompres.jpg';
+      compressOutputName =
+        format === 'pdf' ? baseName + '.pdf' : baseName + '-kompres.jpg';
       statsEl.textContent =
         formatSavingsText(compressSourceBlob.size, result.blob.size) +
         ' • ' +
         result.width +
         '×' +
         result.height +
-        ' px';
+        ' px' +
+        (format === 'pdf' ? ' (siap jadi PDF)' : '');
       submitBtn.disabled = false;
     } catch (err) {
       statsEl.textContent = err.message || 'Gagal mengompres gambar.';
@@ -2051,7 +2082,7 @@
     }
   }
 
-  async function openCompressDownloadModal(file) {
+  async function openCompressDownloadModal(file, defaultFormat) {
     if (!file) return;
     compressFile = file;
     compressSourceBlob = null;
@@ -2059,13 +2090,26 @@
     compressOutputName = '';
 
     const isImg = isImageFile(file);
+    const fmtEl = document.getElementById('compress-format-select');
+    const qualityEl = document.getElementById('compress-quality-select');
+    const maxDimEl = document.getElementById('compress-maxdim-select');
+    if (isImg && fmtEl) {
+      fmtEl.value = defaultFormat === 'pdf' ? 'pdf' : 'jpeg';
+      if (defaultFormat === 'pdf') {
+        qualityEl.value = '0.95';
+        maxDimEl.value = '0';
+      }
+    }
+
     document.getElementById('compress-file-name').textContent = file.name;
     document.getElementById('compress-image-options').hidden = !isImg;
     document.getElementById('compress-zip-note').hidden = isImg;
+    document.getElementById('modal-compress-title').textContent =
+      isImg && defaultFormat === 'pdf' ? 'Unduh sebagai PDF' : 'Unduh Kompres';
+    syncCompressFormatUi();
 
     const statsEl = document.getElementById('compress-stats-text');
     const submitBtn = document.getElementById('btn-submit-compress-download');
-    submitBtn.textContent = isImg ? 'Unduh Gambar Kompres' : 'Unduh .ZIP';
 
     if (!isImg) {
       statsEl.textContent = 'Ukuran asli: ' + formatBytes(file.size || 0) + ' (siap dikemas ke .ZIP)';
@@ -2074,7 +2118,7 @@
       return;
     }
 
-    statsEl.textContent = 'Mengunduh berkas untuk dikompres...';
+    statsEl.textContent = 'Mengunduh berkas untuk diproses...';
     submitBtn.disabled = true;
     window.BerKalaApp.openModal('modal-compress-download');
 
@@ -2096,6 +2140,59 @@
 
     if (isImageFile(compressFile)) {
       if (!compressReadyBlob) return;
+      const format = document.getElementById('compress-format-select').value || 'jpeg';
+      if (format === 'pdf') {
+        btn.disabled = true;
+        const prevText = btn.textContent;
+        btn.textContent = 'Membuat PDF...';
+        try {
+          const PDFLib = await ensurePdfLibLoaded();
+          const outDoc = await PDFLib.PDFDocument.create();
+          const jpgBytes = new Uint8Array(await compressReadyBlob.arrayBuffer());
+          const embeddedImg = await outDoc.embedJpg(jpgBytes);
+          const imgW = embeddedImg.width;
+          const imgH = embeddedImg.height;
+          const layout = document.getElementById('compress-pdf-layout-select').value || 'a4';
+
+          if (layout === 'fit') {
+            const page = outDoc.addPage([imgW, imgH]);
+            page.drawImage(embeddedImg, { x: 0, y: 0, width: imgW, height: imgH });
+          } else {
+            const isLandscape = imgW > imgH;
+            const pageW = isLandscape ? 841.89 : 595.28;
+            const pageH = isLandscape ? 595.28 : 841.89;
+            const margin = 20;
+            const scale = Math.min((pageW - margin * 2) / imgW, (pageH - margin * 2) / imgH);
+            const drawW = imgW * scale;
+            const drawH = imgH * scale;
+            const page = outDoc.addPage([pageW, pageH]);
+            page.drawImage(embeddedImg, {
+              x: (pageW - drawW) / 2,
+              y: (pageH - drawH) / 2,
+              width: drawW,
+              height: drawH
+            });
+          }
+
+          const pdfBytes = await outDoc.save();
+          const pdfBlob = new Blob([pdfBytes], { type: 'application/pdf' });
+          const pdfUrl = URL.createObjectURL(pdfBlob);
+          triggerBlobDownload(pdfUrl, compressOutputName || 'gambar.pdf');
+          setTimeout(() => URL.revokeObjectURL(pdfUrl), 10000);
+          window.BerKalaApp.showToast(
+            'PDF berhasil diunduh (' + formatBytes(pdfBlob.size) + ').'
+          );
+          window.BerKalaApp.closeModal();
+        } catch (err) {
+          statsEl.textContent = err.message || 'Gagal membuat PDF.';
+          window.BerKalaApp.showToast(err.message || 'Gagal membuat PDF.', true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = prevText;
+        }
+        return;
+      }
+
       const url = URL.createObjectURL(compressReadyBlob);
       triggerBlobDownload(url, compressOutputName || 'gambar-kompres.jpg');
       setTimeout(() => URL.revokeObjectURL(url), 10000);
@@ -2564,10 +2661,17 @@
 
     document.getElementById('btn-preview-compress').addEventListener('click', () => {
       if (state.activePreviewMeta) {
-        openCompressDownloadModal(state.activePreviewMeta);
+        openCompressDownloadModal(state.activePreviewMeta, 'jpeg');
       }
     });
 
+    document.getElementById('btn-preview-to-pdf').addEventListener('click', () => {
+      if (state.activePreviewMeta) {
+        openCompressDownloadModal(state.activePreviewMeta, 'pdf');
+      }
+    });
+
+    document.getElementById('compress-format-select').addEventListener('change', recomputeCompressedImage);
     document.getElementById('compress-quality-select').addEventListener('change', recomputeCompressedImage);
     document.getElementById('compress-maxdim-select').addEventListener('change', recomputeCompressedImage);
     document.getElementById('btn-submit-compress-download').addEventListener('click', submitCompressDownload);
