@@ -4234,18 +4234,24 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 18px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .accounts-group {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .accounts-subgroup {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .accounts-subgroup-header {
@@ -4274,8 +4280,9 @@ textarea {
 
 .accounts-grid-items {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
+  min-width: 0;
 }
 
 @media (min-width: 640px) {
@@ -4300,6 +4307,9 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   padding: 12px 14px;
   border-radius: var(--radius);
   background: var(--surface);
@@ -4404,17 +4414,24 @@ textarea {
 .account-field-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   padding: 8px 10px;
   border-radius: var(--radius-sm);
   background: var(--bg);
   border: 1px solid var(--border);
 }
 
+.account-field-row .btn {
+  flex-shrink: 0;
+}
+
 .account-field-label {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: var(--muted);
-  min-width: 58px;
+  min-width: 54px;
   flex-shrink: 0;
 }
 
@@ -4422,7 +4439,7 @@ textarea {
   flex: 1;
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 0.84rem;
+  font-size: 0.8rem;
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
