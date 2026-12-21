@@ -165,6 +165,10 @@
     if (activeModalId === 'modal-preview' && window.BerKalaFiles) {
       window.BerKalaFiles.revokePreviewUrl();
     }
+    const moreBtn = document.getElementById('btn-bottom-more');
+    if (moreBtn) {
+      moreBtn.setAttribute('aria-expanded', 'false');
+    }
     activeModalId = '';
     if (lastFocusedEl && lastFocusedEl.isConnected && typeof lastFocusedEl.focus === 'function') {
       try {
@@ -195,10 +199,16 @@
   }
 
   /* ---- Tabs ---- */
+  const SECONDARY_TABS = new Set(['pdf', 'family', 'settings']);
+
   function switchTab(tabName, options) {
     const opts = options || {};
     const targetTab = TAB_ROUTES[tabName] ? tabName : 'files';
     currentTab = targetTab;
+
+    if (activeModalId === 'modal-more-menu') {
+      closeModal(true);
+    }
 
     document.querySelectorAll('.tab-view').forEach((sec) => {
       sec.hidden = sec.id !== 'view-' + targetTab;
@@ -213,6 +223,11 @@
         btn.removeAttribute('aria-current');
       }
     });
+
+    const moreBtn = document.getElementById('btn-bottom-more');
+    if (moreBtn) {
+      moreBtn.classList.toggle('active', SECONDARY_TABS.has(targetTab));
+    }
 
     document.getElementById('topbar-title').textContent = TAB_TITLES[targetTab] || 'BerKala';
 
@@ -380,6 +395,14 @@
         switchTab(tab, tab === 'files' ? { resetFilesRoot: true } : undefined);
       });
     });
+
+    const bottomMoreBtn = document.getElementById('btn-bottom-more');
+    if (bottomMoreBtn) {
+      bottomMoreBtn.addEventListener('click', () => {
+        openModal('modal-more-menu');
+        bottomMoreBtn.setAttribute('aria-expanded', 'true');
+      });
+    }
 
     window.addEventListener('hashchange', () => {
       if (!document.getElementById('app-shell').hidden) {

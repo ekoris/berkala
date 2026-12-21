@@ -461,7 +461,7 @@ textarea {
   transform: translate3d(0, 0, 0);
   -webkit-transform: translate3d(0, 0, 0);
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   height: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--surface);
@@ -482,7 +482,7 @@ textarea {
   border-top: 2px solid transparent;
   background: transparent;
   color: var(--muted);
-  font-size: 0.65rem;
+  font-size: 0.68rem;
   font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
@@ -510,7 +510,7 @@ textarea {
 
 @media (max-width: 390px) {
   .bottom-nav-item {
-    font-size: 0.59rem;
+    font-size: 0.64rem;
     gap: 2px;
   }
 
@@ -518,6 +518,71 @@ textarea {
     width: 19px;
     height: 19px;
   }
+}
+
+/* Menu Lainnya (Bottom Sheet Mobile) */
+.more-menu-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+
+.more-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.more-menu-item:hover {
+  background: var(--surface);
+  border-color: var(--primary);
+}
+
+.more-menu-item.active {
+  background: var(--primary-soft, rgba(22, 163, 74, 0.08));
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.more-menu-item .nav-svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.more-menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.more-menu-label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.more-menu-desc {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.more-menu-item.active .more-menu-desc {
+  color: inherit;
+  opacity: 0.85;
 }
 
 /* Toolbar & Search */

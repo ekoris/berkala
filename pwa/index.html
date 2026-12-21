@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.12.4">
+  <link rel="stylesheet" href="./css/style.css?v=1.12.5">
 </head>
 <body>
   <!-- Splash Loading Awal (sebelum sesi terverifikasi) -->
@@ -920,15 +920,6 @@
         </svg>
         <span>Berkas</span>
       </button>
-      <button type="button" class="bottom-nav-item" data-tab="pdf">
-        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-          <polyline points="14 2 14 8 20 8"/>
-          <path d="M12 18v-6"/>
-          <path d="M9 15h6"/>
-        </svg>
-        <span>PDF Editor</span>
-      </button>
       <button type="button" class="bottom-nav-item" data-tab="notes">
         <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
@@ -955,21 +946,14 @@
         </svg>
         <span>Agenda</span>
       </button>
-      <button type="button" class="bottom-nav-item" data-tab="family">
+      <button type="button" id="btn-bottom-more" class="bottom-nav-item" aria-haspopup="dialog" aria-controls="modal-more-menu" aria-expanded="false">
         <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-          <circle cx="9" cy="7" r="4"/>
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"/>
         </svg>
-        <span>Keluarga</span>
-      </button>
-      <button type="button" class="bottom-nav-item" data-tab="settings">
-        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <circle cx="12" cy="12" r="3"/>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-        </svg>
-        <span>Pengaturan</span>
+        <span>Lainnya</span>
       </button>
     </nav>
   </div>
@@ -1678,6 +1662,50 @@
       </div>
     </div>
 
+    <!-- Modal: Menu Lainnya (Mobile) -->
+    <div id="modal-more-menu" class="modal modal-more-menu" role="dialog" aria-modal="true" aria-labelledby="modal-more-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-more-title" class="modal-title">Menu Lainnya</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <div class="modal-body more-menu-body">
+        <button type="button" class="more-menu-item" data-tab="pdf">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <path d="M12 18v-6"/>
+            <path d="M9 15h6"/>
+          </svg>
+          <div class="more-menu-text">
+            <span class="more-menu-label">PDF Editor</span>
+            <span class="more-menu-desc">Gabung dan kompres file PDF</span>
+          </div>
+        </button>
+        <button type="button" class="more-menu-item" data-tab="family">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          <div class="more-menu-text">
+            <span class="more-menu-label">Keluarga</span>
+            <span class="more-menu-desc">Daftar anggota &amp; akses PIN</span>
+          </div>
+        </button>
+        <button type="button" class="more-menu-item" data-tab="settings">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <div class="more-menu-text">
+            <span class="more-menu-label">Pengaturan</span>
+            <span class="more-menu-desc">Akun, tema, sinkronisasi &amp; aplikasi</span>
+          </div>
+        </button>
+      </div>
+    </div>
+
     <!-- Modal: Konfirmasi Hapus -->
     <div id="modal-confirm" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title" hidden>
       <div class="modal-header">
@@ -1697,15 +1725,15 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.12.4"></script>
-  <script src="./js/api.js?v=1.12.4"></script>
-  <script src="./js/auth.js?v=1.12.4"></script>
-  <script src="./js/files.js?v=1.12.4"></script>
-  <script src="./js/pdf.js?v=1.12.4"></script>
-  <script src="./js/notes.js?v=1.12.4"></script>
-  <script src="./js/bills.js?v=1.12.4"></script>
-  <script src="./js/agenda.js?v=1.12.4"></script>
-  <script src="./js/family.js?v=1.12.4"></script>
-  <script src="./js/app.js?v=1.12.4"></script>
+  <script src="./config.js?v=1.12.5"></script>
+  <script src="./js/api.js?v=1.12.5"></script>
+  <script src="./js/auth.js?v=1.12.5"></script>
+  <script src="./js/files.js?v=1.12.5"></script>
+  <script src="./js/pdf.js?v=1.12.5"></script>
+  <script src="./js/notes.js?v=1.12.5"></script>
+  <script src="./js/bills.js?v=1.12.5"></script>
+  <script src="./js/agenda.js?v=1.12.5"></script>
+  <script src="./js/family.js?v=1.12.5"></script>
+  <script src="./js/app.js?v=1.12.5"></script>
 </body>
 </html>
