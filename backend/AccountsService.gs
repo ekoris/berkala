@@ -135,7 +135,7 @@ function listAccounts(filters, user) {
  */
 function createAccount(payload, user) {
   var p = payload || {};
-  var serviceName = String(p.serviceName || '').trim();
+  var serviceName = String(p.serviceName || '').trim().toUpperCase();
   if (!serviceName) {
     throw new Error('Nama layanan wajib diisi.');
   }
@@ -179,7 +179,7 @@ function updateAccount(id, payload, user) {
   }
 
   var p = payload || {};
-  var serviceName = String(p.serviceName || '').trim();
+  var serviceName = String(p.serviceName || '').trim().toUpperCase();
   if (!serviceName) {
     throw new Error('Nama layanan wajib diisi.');
   }

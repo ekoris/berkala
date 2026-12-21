@@ -257,6 +257,38 @@
     return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(?:[/:?#]|$)/i.test(s);
   }
 
+  function createActionIconSvg(type) {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.classList.add('account-action-svg');
+
+    if (type === 'open') {
+      svg.innerHTML =
+        '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>' +
+        '<polyline points="15 3 21 3 21 9"/>' +
+        '<line x1="10" y1="14" x2="21" y2="3"/>';
+    } else if (type === 'edit') {
+      svg.innerHTML =
+        '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>' +
+        '<path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>';
+    } else {
+      svg.innerHTML =
+        '<polyline points="3 6 5 6 21 6"/>' +
+        '<path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>' +
+        '<path d="M10 11v6"/>' +
+        '<path d="M14 11v6"/>' +
+        '<path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>';
+    }
+    return svg;
+  }
+
   function buildAccountCard(acc) {
     const card = document.createElement('article');
     card.className = 'account-card';
@@ -268,7 +300,7 @@
     titleWrap.className = 'account-title-wrap';
     const title = document.createElement('h3');
     title.className = 'account-title';
-    title.textContent = acc.serviceName;
+    title.textContent = String(acc.serviceName || '').toUpperCase();
 
     const badges = document.createElement('div');
     badges.className = 'account-badges';
@@ -278,32 +310,7 @@
     visBadge.textContent = acc.visibility === 'private' ? 'Pribadi' : 'Keluarga';
     badges.append(visBadge);
     titleWrap.append(title, badges);
-
-    const actions = document.createElement('div');
-    actions.className = 'account-card-actions';
-    if (isWebUrl(acc.url)) {
-      const link = document.createElement('a');
-      link.className = 'btn btn-ghost btn-xs';
-      link.href = /^https?:\/\//i.test(acc.url) ? acc.url : 'https://' + acc.url;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.textContent = 'Buka';
-      actions.appendChild(link);
-    }
-    const editBtn = document.createElement('button');
-    editBtn.type = 'button';
-    editBtn.className = 'btn btn-ghost btn-xs';
-    editBtn.textContent = 'Edit';
-    editBtn.addEventListener('click', () => openAccountModal(acc));
-
-    const delBtn = document.createElement('button');
-    delBtn.type = 'button';
-    delBtn.className = 'btn btn-ghost btn-xs text-danger';
-    delBtn.textContent = 'Hapus';
-    delBtn.addEventListener('click', () => confirmDeleteAccount(acc));
-
-    actions.append(editBtn, delBtn);
-    head.append(titleWrap, actions);
+    head.appendChild(titleWrap);
     card.appendChild(head);
 
     if (acc.url) {
@@ -376,6 +383,38 @@
       noteEl.textContent = acc.notes;
       card.appendChild(noteEl);
     }
+
+    const footer = document.createElement('div');
+    footer.className = 'account-card-footer';
+    if (isWebUrl(acc.url)) {
+      const link = document.createElement('a');
+      link.className = 'account-icon-btn';
+      link.href = /^https?:\/\//i.test(acc.url) ? acc.url : 'https://' + acc.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.setAttribute('aria-label', 'Buka link');
+      link.setAttribute('title', 'Buka');
+      link.appendChild(createActionIconSvg('open'));
+      footer.appendChild(link);
+    }
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'account-icon-btn';
+    editBtn.setAttribute('aria-label', 'Edit akun');
+    editBtn.setAttribute('title', 'Edit');
+    editBtn.appendChild(createActionIconSvg('edit'));
+    editBtn.addEventListener('click', () => openAccountModal(acc));
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'account-icon-btn text-danger';
+    delBtn.setAttribute('aria-label', 'Hapus akun');
+    delBtn.setAttribute('title', 'Hapus');
+    delBtn.appendChild(createActionIconSvg('delete'));
+    delBtn.addEventListener('click', () => confirmDeleteAccount(acc));
+
+    footer.append(editBtn, delBtn);
+    card.appendChild(footer);
 
     return card;
   }
@@ -466,7 +505,9 @@
     document.getElementById('modal-account-title').textContent = isEdit
       ? 'Ubah Akun'
       : 'Tambah Akun Baru';
-    document.getElementById('account-service-input').value = isEdit ? account.serviceName : '';
+    document.getElementById('account-service-input').value = isEdit
+      ? String(account.serviceName || '').toUpperCase()
+      : '';
     document.getElementById('account-category-select').value = isEdit
       ? normalizeCategory(account.category)
       : state.activeCategory || 'Website';
@@ -500,7 +541,9 @@
   async function submitAccountForm(e) {
     e.preventDefault();
     touchAutoLock();
-    const serviceName = document.getElementById('account-service-input').value.trim();
+    const serviceInput = document.getElementById('account-service-input');
+    const serviceName = serviceInput.value.trim().toUpperCase();
+    serviceInput.value = serviceName;
     if (!serviceName) {
       window.BerKalaApp.showToast('Nama layanan wajib diisi.', true);
       return;
@@ -645,6 +688,21 @@
         const show = input.type === 'password';
         input.type = show ? 'text' : 'password';
         toggleSecretBtn.textContent = show ? 'Sembunyi' : 'Lihat';
+      });
+    }
+
+    const serviceInput = document.getElementById('account-service-input');
+    if (serviceInput) {
+      serviceInput.addEventListener('input', () => {
+        const start = serviceInput.selectionStart;
+        const end = serviceInput.selectionEnd;
+        const upper = serviceInput.value.toUpperCase();
+        if (serviceInput.value !== upper) {
+          serviceInput.value = upper;
+          if (typeof start === 'number' && typeof end === 'number') {
+            serviceInput.setSelectionRange(start, end);
+          }
+        }
       });
     }
 
