@@ -11,6 +11,7 @@
     query: '',
     activeCategory: '',
     activeTag: '',
+    collapsedGroups: new Set(),
     editingAccount: null,
     vaultPassphrase: '',
     unlocked: false,
@@ -508,6 +509,62 @@
     return card;
   }
 
+  function createChevronSvg() {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.classList.add('accounts-chevron-svg');
+    svg.innerHTML = '<polyline points="6 9 12 15 18 9"/>';
+    return svg;
+  }
+
+  function createCollapsibleSection(groupKey, headerClass, labelText, countText, contentEl) {
+    const isSearching = Boolean(state.query.trim());
+    const isCollapsed = !isSearching && state.collapsedGroups.has(groupKey);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = headerClass + ' accounts-collapse-btn';
+    btn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+
+    const left = document.createElement('span');
+    left.className = 'accounts-collapse-left';
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = labelText;
+    const countSpan = document.createElement('span');
+    countSpan.className = 'file-tag-group-count';
+    countSpan.textContent = String(countText);
+    left.append(labelSpan, countSpan);
+
+    const chevron = createChevronSvg();
+    btn.append(left, chevron);
+
+    contentEl.hidden = isCollapsed;
+    if (isCollapsed) {
+      btn.classList.add('is-collapsed');
+    }
+
+    btn.addEventListener('click', () => {
+      const nextCollapsed = !contentEl.hidden;
+      contentEl.hidden = nextCollapsed;
+      btn.classList.toggle('is-collapsed', nextCollapsed);
+      btn.setAttribute('aria-expanded', nextCollapsed ? 'false' : 'true');
+      if (nextCollapsed) {
+        state.collapsedGroups.add(groupKey);
+      } else {
+        state.collapsedGroups.delete(groupKey);
+      }
+    });
+
+    return btn;
+  }
+
   function renderAccountsList() {
     if (!state.unlocked) return;
     const container = document.getElementById('accounts-grid');
@@ -531,15 +588,18 @@
       const section = document.createElement('div');
       section.className = 'accounts-group';
 
-      const header = document.createElement('h3');
-      header.className = 'file-tag-group-header';
-      const labelSpan = document.createElement('span');
-      labelSpan.textContent = catName;
-      const countSpan = document.createElement('span');
-      countSpan.className = 'file-tag-group-count';
-      countSpan.textContent = String(groupItems.length);
-      header.append(labelSpan, countSpan);
-      section.appendChild(header);
+      const bodyWrap = document.createElement('div');
+      bodyWrap.className = 'accounts-group-body';
+
+      const catKey = 'cat:' + catName;
+      const headerBtn = createCollapsibleSection(
+        catKey,
+        'file-tag-group-header',
+        catName,
+        groupItems.length,
+        bodyWrap
+      );
+      section.appendChild(headerBtn);
 
       const hasAnyTag = groupItems.some((acc) => Boolean(normalizeTag(acc.tag)));
       if (!hasAnyTag) {
@@ -548,7 +608,7 @@
         groupItems.forEach((acc) => {
           grid.appendChild(buildAccountCard(acc));
         });
-        section.appendChild(grid);
+        bodyWrap.appendChild(grid);
       } else {
         const tagMap = new Map();
         groupItems.forEach((acc) => {
@@ -574,27 +634,28 @@
           const subWrap = document.createElement('div');
           subWrap.className = 'accounts-subgroup';
 
-          const subHeader = document.createElement('div');
-          subHeader.className = 'accounts-subgroup-header';
-          const subLabel = document.createElement('span');
-          subLabel.textContent = sub.tag ? '— ' + sub.label : '— Tanpa Tag';
-          const subCount = document.createElement('span');
-          subCount.className = 'accounts-subgroup-count';
-          subCount.textContent = String(sub.items.length);
-          subHeader.append(subLabel, subCount);
-          subWrap.appendChild(subHeader);
-
           const grid = document.createElement('div');
           grid.className = 'accounts-grid-items';
           sub.items.forEach((acc) => {
             grid.appendChild(buildAccountCard(acc));
           });
-          subWrap.appendChild(grid);
 
-          section.appendChild(subWrap);
+          const subKey = 'sub:' + catName + ':' + (sub.tag || '__none__');
+          const subLabel = sub.tag ? sub.label : 'Tanpa Tag';
+          const subBtn = createCollapsibleSection(
+            subKey,
+            'accounts-subgroup-header',
+            subLabel,
+            sub.items.length,
+            grid
+          );
+
+          subWrap.append(subBtn, grid);
+          bodyWrap.appendChild(subWrap);
         });
       }
 
+      section.appendChild(bodyWrap);
       container.appendChild(section);
     });
 

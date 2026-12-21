@@ -4345,6 +4345,47 @@ textarea {
   max-width: 100%;
 }
 
+.accounts-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.accounts-collapse-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 6px 2px;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  touch-action: manipulation;
+}
+
+.accounts-collapse-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.accounts-chevron-svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 0.16s ease;
+}
+
+.accounts-collapse-btn.is-collapsed .accounts-chevron-svg {
+  transform: rotate(-90deg);
+}
+
 .accounts-subgroup-header {
   display: flex;
   align-items: center;
