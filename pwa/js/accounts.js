@@ -3,13 +3,11 @@
  */
 (function (window) {
   const ACCOUNTS_CACHE_KEY = 'berkala_accounts_cache_v1';
-  const CATEGORIES = ['Utilitas', 'Hiburan', 'Keuangan', 'Belanja', 'Pendidikan', 'Lainnya'];
   const AUTO_LOCK_MS = 5 * 60 * 1000;
 
   const state = {
     accounts: [],
     query: '',
-    activeCategory: '',
     editingAccount: null,
     vaultPassphrase: '',
     unlocked: false,
@@ -168,44 +166,11 @@
     vaultBody.hidden = !state.unlocked;
   }
 
-  function renderCategoryFilterBar() {
-    const bar = document.getElementById('accounts-category-bar');
-    if (!bar) return;
-    bar.innerHTML = '';
-
-    const allBtn = document.createElement('button');
-    allBtn.type = 'button';
-    allBtn.className = state.activeCategory === '' ? 'label-chip active' : 'label-chip';
-    allBtn.textContent = 'Semua';
-    allBtn.addEventListener('click', () => {
-      state.activeCategory = '';
-      renderCategoryFilterBar();
-      renderAccountsList();
-    });
-    bar.appendChild(allBtn);
-
-    CATEGORIES.forEach((cat) => {
-      const isActive = state.activeCategory === cat;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = isActive ? 'label-chip active' : 'label-chip';
-      btn.textContent = cat;
-      btn.addEventListener('click', () => {
-        state.activeCategory = isActive ? '' : cat;
-        renderCategoryFilterBar();
-        renderAccountsList();
-      });
-      bar.appendChild(btn);
-    });
-  }
-
   function getFilteredAccounts() {
     const q = state.query.trim().toLowerCase();
-    const cat = state.activeCategory;
     return (state.accounts || []).filter((acc) => {
-      if (cat && acc.category !== cat) return false;
       if (q) {
-        const hay = [acc.serviceName, acc.category, acc.username, acc.notes]
+        const hay = [acc.serviceName, acc.username, acc.notes]
           .join(' ')
           .toLowerCase();
         if (hay.indexOf(q) === -1) return false;
@@ -233,8 +198,8 @@
     if (items.length === 0) {
       showState(
         'empty',
-        state.query || state.activeCategory
-          ? 'Tidak ada akun yang cocok dengan filter atau pencarian ini.'
+        state.query
+          ? 'Tidak ada akun yang cocok dengan pencarian ini.'
           : 'Belum ada akun tersimpan. Ketuk + Tambah Akun untuk mulai.'
       );
       return;
@@ -255,14 +220,11 @@
 
       const badges = document.createElement('div');
       badges.className = 'account-badges';
-      const catBadge = document.createElement('span');
-      catBadge.className = 'account-badge';
-      catBadge.textContent = acc.category || 'Lainnya';
       const visBadge = document.createElement('span');
       visBadge.className =
         acc.visibility === 'private' ? 'account-badge is-private' : 'account-badge is-family';
       visBadge.textContent = acc.visibility === 'private' ? 'Pribadi' : 'Keluarga';
-      badges.append(catBadge, visBadge);
+      badges.append(visBadge);
       titleWrap.append(title, badges);
 
       const actions = document.createElement('div');
@@ -396,7 +358,6 @@
       } catch (err) {
         // Abaikan kuota storage penuh
       }
-      renderCategoryFilterBar();
       renderAccountsList();
     } catch (err) {
       let cached = [];
@@ -407,7 +368,6 @@
       }
       if (Array.isArray(cached) && cached.length > 0) {
         state.accounts = cached;
-        renderCategoryFilterBar();
         renderAccountsList();
         window.BerKalaApp.showToast('Menampilkan cache offline Brankas Akun.');
       } else {
@@ -425,9 +385,6 @@
       ? 'Ubah Akun'
       : 'Tambah Akun Baru';
     document.getElementById('account-service-input').value = isEdit ? account.serviceName : '';
-    document.getElementById('account-category-select').value = isEdit
-      ? account.category || 'Lainnya'
-      : 'Utilitas';
     document.getElementById('account-visibility-select').value = isEdit
       ? account.visibility || 'family'
       : 'family';
@@ -483,7 +440,7 @@
 
       const payload = {
         serviceName: serviceName,
-        category: document.getElementById('account-category-select').value,
+        category: '',
         visibility: document.getElementById('account-visibility-select').value,
         username: document.getElementById('account-username-input').value.trim(),
         secretEnc: secretEnc,
