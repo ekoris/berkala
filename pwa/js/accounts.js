@@ -170,7 +170,7 @@
     const q = state.query.trim().toLowerCase();
     return (state.accounts || []).filter((acc) => {
       if (q) {
-        const hay = [acc.serviceName, acc.username, acc.notes]
+        const hay = [acc.serviceName, acc.username, acc.url, acc.notes]
           .join(' ')
           .toLowerCase();
         if (hay.indexOf(q) === -1) return false;
@@ -187,6 +187,34 @@
     } catch (err) {
       window.BerKalaApp.showToast('Gagal menyalin ke clipboard.', true);
     }
+  }
+
+  function createCopyFieldRow(labelText, valueText, copyLabel) {
+    const row = document.createElement('div');
+    row.className = 'account-field-row';
+    const label = document.createElement('span');
+    label.className = 'account-field-label';
+    label.textContent = labelText;
+    const val = document.createElement('code');
+    val.className = 'account-field-value';
+    val.textContent = valueText;
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'btn btn-secondary btn-xs';
+    copyBtn.textContent = 'Salin';
+    copyBtn.addEventListener('click', () => {
+      touchAutoLock();
+      copyText(valueText, copyLabel);
+    });
+    row.append(label, val, copyBtn);
+    return row;
+  }
+
+  function isWebUrl(val) {
+    const s = String(val || '').trim();
+    if (!s) return false;
+    if (/^https?:\/\//i.test(s)) return true;
+    return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(?:[/:?#]|$)/i.test(s);
   }
 
   function renderAccountsList() {
@@ -229,7 +257,7 @@
 
       const actions = document.createElement('div');
       actions.className = 'account-card-actions';
-      if (acc.url) {
+      if (isWebUrl(acc.url)) {
         const link = document.createElement('a');
         link.className = 'btn btn-ghost btn-xs';
         link.href = /^https?:\/\//i.test(acc.url) ? acc.url : 'https://' + acc.url;
@@ -254,26 +282,14 @@
       head.append(titleWrap, actions);
       card.appendChild(head);
 
+      // Host / IP / URL row
+      if (acc.url) {
+        card.appendChild(createCopyFieldRow('Host / IP', acc.url, 'Host / IP'));
+      }
+
       // Username row
       if (acc.username) {
-        const userRow = document.createElement('div');
-        userRow.className = 'account-field-row';
-        const label = document.createElement('span');
-        label.className = 'account-field-label';
-        label.textContent = 'Username';
-        const val = document.createElement('code');
-        val.className = 'account-field-value';
-        val.textContent = acc.username;
-        const copyBtn = document.createElement('button');
-        copyBtn.type = 'button';
-        copyBtn.className = 'btn btn-secondary btn-xs';
-        copyBtn.textContent = 'Salin';
-        copyBtn.addEventListener('click', () => {
-          touchAutoLock();
-          copyText(acc.username, 'Username');
-        });
-        userRow.append(label, val, copyBtn);
-        card.appendChild(userRow);
+        card.appendChild(createCopyFieldRow('Username', acc.username, 'Username'));
       }
 
       // Secret / Password row
