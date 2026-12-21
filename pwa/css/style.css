@@ -4248,17 +4248,29 @@ textarea {
   gap: 12px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .accounts-grid-items {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 960px) {
+  .accounts-grid-items {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .accounts-grid-items {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
 .account-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px;
+  gap: 8px;
+  padding: 12px 14px;
   border-radius: var(--radius);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -4333,9 +4345,9 @@ textarea {
 }
 
 .account-field-label {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: var(--muted);
-  min-width: 68px;
+  min-width: 58px;
   flex-shrink: 0;
 }
 
