@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.12.13">
+  <link rel="stylesheet" href="./css/style.css?v=1.12.14">
 </head>
 <body>
   <!-- Splash Loading Awal (sebelum sesi terverifikasi) -->
@@ -1330,11 +1330,11 @@
       </div>
       <div class="modal-body stack-form">
         <div id="note-detail-labels" class="note-labels" hidden></div>
-        <div id="note-detail-content" class="note-detail-content"></div>
+        <textarea id="note-detail-content" class="note-detail-content note-detail-textarea" readonly aria-label="Isi catatan"></textarea>
         <p id="note-detail-meta" class="note-detail-meta"></p>
       </div>
       <div class="modal-footer">
-        <button id="btn-note-detail-copy" type="button" class="btn btn-secondary">Salin Teks</button>
+        <button id="btn-note-detail-copy" type="button" class="btn btn-secondary">Salin Semua</button>
         <button id="btn-note-detail-edit" type="button" class="btn btn-primary">Ubah</button>
       </div>
     </div>
@@ -1352,7 +1352,13 @@
         </div>
         <div class="field">
           <label for="note-content-input">Isi Catatan</label>
-          <textarea id="note-content-input" rows="7" placeholder="Tulis catatan keluarga di sini..."></textarea>
+          <div class="note-editor-toolbar" role="toolbar" aria-label="Alat editor catatan">
+            <button type="button" class="btn btn-ghost btn-xs" data-note-tool="list">• Daftar</button>
+            <button type="button" class="btn btn-ghost btn-xs" data-note-tool="check">☐ Ceklis</button>
+            <button type="button" class="btn btn-ghost btn-xs" data-note-tool="code">&lt;/&gt; Kode</button>
+            <button type="button" class="btn btn-secondary btn-xs" data-note-tool="copy">Salin Pilihan</button>
+          </div>
+          <textarea id="note-content-input" rows="8" placeholder="Tulis catatan keluarga di sini..."></textarea>
         </div>
         <div class="field">
           <span class="field-label">Label</span>
@@ -1854,16 +1860,16 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.12.13"></script>
-  <script src="./js/api.js?v=1.12.13"></script>
-  <script src="./js/auth.js?v=1.12.13"></script>
-  <script src="./js/files.js?v=1.12.13"></script>
-  <script src="./js/pdf.js?v=1.12.13"></script>
-  <script src="./js/notes.js?v=1.12.13"></script>
-  <script src="./js/bills.js?v=1.12.13"></script>
-  <script src="./js/agenda.js?v=1.12.13"></script>
-  <script src="./js/accounts.js?v=1.12.13"></script>
-  <script src="./js/family.js?v=1.12.13"></script>
-  <script src="./js/app.js?v=1.12.13"></script>
+  <script src="./config.js?v=1.12.14"></script>
+  <script src="./js/api.js?v=1.12.14"></script>
+  <script src="./js/auth.js?v=1.12.14"></script>
+  <script src="./js/files.js?v=1.12.14"></script>
+  <script src="./js/pdf.js?v=1.12.14"></script>
+  <script src="./js/notes.js?v=1.12.14"></script>
+  <script src="./js/bills.js?v=1.12.14"></script>
+  <script src="./js/agenda.js?v=1.12.14"></script>
+  <script src="./js/accounts.js?v=1.12.14"></script>
+  <script src="./js/family.js?v=1.12.14"></script>
+  <script src="./js/app.js?v=1.12.14"></script>
 </body>
 </html>

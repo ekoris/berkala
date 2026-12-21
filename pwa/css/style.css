@@ -1529,6 +1529,22 @@ textarea {
   overflow-y: auto;
 }
 
+.note-detail-textarea {
+  width: 100%;
+  min-height: 180px;
+  resize: vertical;
+  font-family: inherit;
+  color: var(--text);
+  outline: none;
+}
+
+.note-editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
 .note-detail-meta {
   margin: 0;
   font-size: 0.8125rem;

@@ -105,7 +105,11 @@
   function openNoteDetailModal(note) {
     state.detailNote = note;
     document.getElementById('note-detail-title').textContent = note.title || '(Tanpa Judul)';
-    document.getElementById('note-detail-content').textContent = note.content || '(Catatan kosong)';
+    const detailContentEl = document.getElementById('note-detail-content');
+    detailContentEl.value = note.content || '';
+    detailContentEl.placeholder = '(Catatan kosong)';
+    const copyBtn = document.getElementById('btn-note-detail-copy');
+    if (copyBtn) copyBtn.textContent = 'Salin Semua';
 
     const labelsEl = document.getElementById('note-detail-labels');
     labelsEl.innerHTML = '';
@@ -655,15 +659,91 @@
       openNoteModal(target);
     });
 
-    document.getElementById('btn-note-detail-copy').addEventListener('click', async () => {
+    const detailContentEl = document.getElementById('note-detail-content');
+    const detailCopyBtn = document.getElementById('btn-note-detail-copy');
+
+    function getDetailSelectedText() {
+      if (!detailContentEl) return '';
+      const start = detailContentEl.selectionStart;
+      const end = detailContentEl.selectionEnd;
+      if (typeof start === 'number' && typeof end === 'number' && end > start) {
+        return detailContentEl.value.slice(start, end);
+      }
+      const sel = window.getSelection ? window.getSelection().toString() : '';
+      return sel || '';
+    }
+
+    function syncDetailCopyLabel() {
+      if (!detailCopyBtn) return;
+      detailCopyBtn.textContent = getDetailSelectedText() ? 'Salin Pilihan' : 'Salin Semua';
+    }
+
+    if (detailContentEl) {
+      ['select', 'mouseup', 'touchend', 'keyup'].forEach((evt) => {
+        detailContentEl.addEventListener(evt, syncDetailCopyLabel);
+      });
+    }
+
+    detailCopyBtn.addEventListener('click', async () => {
       if (!state.detailNote) return;
-      const text = state.detailNote.content || state.detailNote.title || '';
+      const selected = getDetailSelectedText();
+      const text = selected || state.detailNote.content || state.detailNote.title || '';
       try {
         await navigator.clipboard.writeText(text);
-        window.BerKalaApp.showToast('Teks catatan disalin.');
+        window.BerKalaApp.showToast(
+          selected ? 'Teks pilihan disalin.' : 'Semua teks catatan disalin.'
+        );
       } catch (err) {
         window.BerKalaApp.showToast('Gagal menyalin teks.', true);
       }
+    });
+
+    const contentInput = document.getElementById('note-content-input');
+    document.querySelectorAll('[data-note-tool]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!contentInput) return;
+        const tool = btn.getAttribute('data-note-tool');
+        const start = contentInput.selectionStart || 0;
+        const end = contentInput.selectionEnd || 0;
+        const val = contentInput.value || '';
+        const selected = val.slice(start, end);
+
+        if (tool === 'copy') {
+          const toCopy = selected || val;
+          if (!toCopy) return;
+          try {
+            await navigator.clipboard.writeText(toCopy);
+            window.BerKalaApp.showToast(
+              selected ? 'Teks pilihan disalin.' : 'Semua isi catatan disalin.'
+            );
+          } catch (err) {
+            window.BerKalaApp.showToast('Gagal menyalin teks.', true);
+          }
+          return;
+        }
+
+        let insert = '';
+        if (tool === 'list') {
+          insert = selected
+            ? selected.split('\n').map((l) => (l.startsWith('- ') ? l : '- ' + l)).join('\n')
+            : '- ';
+        } else if (tool === 'check') {
+          insert = selected
+            ? selected.split('\n').map((l) => (l.startsWith('[ ] ') ? l : '[ ] ' + l)).join('\n')
+            : '[ ] ';
+        } else if (tool === 'code') {
+          if (selected.includes('\n')) {
+            insert = '```\n' + selected + '\n```';
+          } else {
+            insert = '`' + (selected || 'kode') + '`';
+          }
+        }
+
+        contentInput.value = val.slice(0, start) + insert + val.slice(end);
+        contentInput.focus();
+        const cursor = start + insert.length;
+        contentInput.setSelectionRange(cursor, cursor);
+      });
     });
 
     const searchInput = document.getElementById('notes-search-input');
