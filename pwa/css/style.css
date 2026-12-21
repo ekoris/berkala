@@ -4231,13 +4231,25 @@ textarea {
 }
 
 .accounts-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.accounts-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.accounts-grid-items {
   display: grid;
   grid-template-columns: 1fr;
   gap: 12px;
 }
 
 @media (min-width: 768px) {
-  .accounts-grid {
+  .accounts-grid-items {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

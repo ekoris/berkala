@@ -3,11 +3,13 @@
  */
 (function (window) {
   const ACCOUNTS_CACHE_KEY = 'berkala_accounts_cache_v1';
+  const CATEGORIES = ['Website', 'SSH & Server', 'Lainnya'];
   const AUTO_LOCK_MS = 5 * 60 * 1000;
 
   const state = {
     accounts: [],
     query: '',
+    activeCategory: '',
     editingAccount: null,
     vaultPassphrase: '',
     unlocked: false,
@@ -166,11 +168,49 @@
     vaultBody.hidden = !state.unlocked;
   }
 
+  function normalizeCategory(cat) {
+    const val = String(cat || '').trim();
+    return CATEGORIES.indexOf(val) !== -1 ? val : 'Lainnya';
+  }
+
+  function renderCategoryFilterBar() {
+    const bar = document.getElementById('accounts-category-bar');
+    if (!bar) return;
+    bar.innerHTML = '';
+
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = state.activeCategory === '' ? 'label-chip active' : 'label-chip';
+    allBtn.textContent = 'Semua';
+    allBtn.addEventListener('click', () => {
+      state.activeCategory = '';
+      renderCategoryFilterBar();
+      renderAccountsList();
+    });
+    bar.appendChild(allBtn);
+
+    CATEGORIES.forEach((cat) => {
+      const isActive = state.activeCategory === cat;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = isActive ? 'label-chip active' : 'label-chip';
+      btn.textContent = cat;
+      btn.addEventListener('click', () => {
+        state.activeCategory = isActive ? '' : cat;
+        renderCategoryFilterBar();
+        renderAccountsList();
+      });
+      bar.appendChild(btn);
+    });
+  }
+
   function getFilteredAccounts() {
     const q = state.query.trim().toLowerCase();
+    const cat = state.activeCategory;
     return (state.accounts || []).filter((acc) => {
+      if (cat && normalizeCategory(acc.category) !== cat) return false;
       if (q) {
-        const hay = [acc.serviceName, acc.username, acc.url, acc.notes]
+        const hay = [acc.serviceName, acc.category, acc.username, acc.url, acc.notes]
           .join(' ')
           .toLowerCase();
         if (hay.indexOf(q) === -1) return false;
@@ -217,146 +257,170 @@
     return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(?:[/:?#]|$)/i.test(s);
   }
 
+  function buildAccountCard(acc) {
+    const card = document.createElement('article');
+    card.className = 'account-card';
+
+    const head = document.createElement('div');
+    head.className = 'account-card-head';
+
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'account-title-wrap';
+    const title = document.createElement('h3');
+    title.className = 'account-title';
+    title.textContent = acc.serviceName;
+
+    const badges = document.createElement('div');
+    badges.className = 'account-badges';
+    const visBadge = document.createElement('span');
+    visBadge.className =
+      acc.visibility === 'private' ? 'account-badge is-private' : 'account-badge is-family';
+    visBadge.textContent = acc.visibility === 'private' ? 'Pribadi' : 'Keluarga';
+    badges.append(visBadge);
+    titleWrap.append(title, badges);
+
+    const actions = document.createElement('div');
+    actions.className = 'account-card-actions';
+    if (isWebUrl(acc.url)) {
+      const link = document.createElement('a');
+      link.className = 'btn btn-ghost btn-xs';
+      link.href = /^https?:\/\//i.test(acc.url) ? acc.url : 'https://' + acc.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Buka';
+      actions.appendChild(link);
+    }
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'btn btn-ghost btn-xs';
+    editBtn.textContent = 'Edit';
+    editBtn.addEventListener('click', () => openAccountModal(acc));
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-ghost btn-xs text-danger';
+    delBtn.textContent = 'Hapus';
+    delBtn.addEventListener('click', () => confirmDeleteAccount(acc));
+
+    actions.append(editBtn, delBtn);
+    head.append(titleWrap, actions);
+    card.appendChild(head);
+
+    if (acc.url) {
+      card.appendChild(createCopyFieldRow('Host / IP', acc.url, 'Host / IP'));
+    }
+
+    if (acc.username) {
+      card.appendChild(createCopyFieldRow('Username', acc.username, 'Username'));
+    }
+
+    if (acc.secretEnc) {
+      const secRow = document.createElement('div');
+      secRow.className = 'account-field-row';
+      const label = document.createElement('span');
+      label.className = 'account-field-label';
+      label.textContent = 'Sandi / PIN';
+      const val = document.createElement('code');
+      val.className = 'account-field-value';
+      val.textContent = '••••••••••••';
+      let revealed = false;
+      let cachedPlain = '';
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'btn btn-ghost btn-xs';
+      toggleBtn.textContent = 'Lihat';
+      toggleBtn.addEventListener('click', async () => {
+        touchAutoLock();
+        if (revealed) {
+          revealed = false;
+          val.textContent = '••••••••••••';
+          toggleBtn.textContent = 'Lihat';
+          return;
+        }
+        try {
+          if (!cachedPlain) {
+            cachedPlain = await decryptSecret(acc.secretEnc, state.vaultPassphrase);
+          }
+          revealed = true;
+          val.textContent = cachedPlain;
+          toggleBtn.textContent = 'Sembunyi';
+        } catch (err) {
+          window.BerKalaApp.showToast('PIN Brankas tidak cocok untuk akun ini.', true);
+        }
+      });
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'btn btn-secondary btn-xs';
+      copyBtn.textContent = 'Salin';
+      copyBtn.addEventListener('click', async () => {
+        touchAutoLock();
+        try {
+          if (!cachedPlain) {
+            cachedPlain = await decryptSecret(acc.secretEnc, state.vaultPassphrase);
+          }
+          copyText(cachedPlain, 'Sandi');
+        } catch (err) {
+          window.BerKalaApp.showToast('PIN Brankas tidak cocok untuk akun ini.', true);
+        }
+      });
+
+      secRow.append(label, val, toggleBtn, copyBtn);
+      card.appendChild(secRow);
+    }
+
+    if (acc.notes) {
+      const noteEl = document.createElement('p');
+      noteEl.className = 'account-notes';
+      noteEl.textContent = acc.notes;
+      card.appendChild(noteEl);
+    }
+
+    return card;
+  }
+
   function renderAccountsList() {
     if (!state.unlocked) return;
-    const grid = document.getElementById('accounts-grid');
-    grid.innerHTML = '';
+    const container = document.getElementById('accounts-grid');
+    container.innerHTML = '';
 
     const items = getFilteredAccounts();
     if (items.length === 0) {
       showState(
         'empty',
-        state.query
-          ? 'Tidak ada akun yang cocok dengan pencarian ini.'
+        state.query || state.activeCategory
+          ? 'Tidak ada akun yang cocok dengan filter atau pencarian ini.'
           : 'Belum ada akun tersimpan. Ketuk + Tambah Akun untuk mulai.'
       );
       return;
     }
 
-    items.forEach((acc) => {
-      const card = document.createElement('article');
-      card.className = 'account-card';
+    CATEGORIES.forEach((catName) => {
+      const groupItems = items.filter((acc) => normalizeCategory(acc.category) === catName);
+      if (groupItems.length === 0) return;
 
-      const head = document.createElement('div');
-      head.className = 'account-card-head';
+      const section = document.createElement('div');
+      section.className = 'accounts-group';
 
-      const titleWrap = document.createElement('div');
-      titleWrap.className = 'account-title-wrap';
-      const title = document.createElement('h3');
-      title.className = 'account-title';
-      title.textContent = acc.serviceName;
+      const header = document.createElement('h3');
+      header.className = 'file-tag-group-header';
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = catName;
+      const countSpan = document.createElement('span');
+      countSpan.className = 'file-tag-group-count';
+      countSpan.textContent = String(groupItems.length);
+      header.append(labelSpan, countSpan);
+      section.appendChild(header);
 
-      const badges = document.createElement('div');
-      badges.className = 'account-badges';
-      const visBadge = document.createElement('span');
-      visBadge.className =
-        acc.visibility === 'private' ? 'account-badge is-private' : 'account-badge is-family';
-      visBadge.textContent = acc.visibility === 'private' ? 'Pribadi' : 'Keluarga';
-      badges.append(visBadge);
-      titleWrap.append(title, badges);
+      const grid = document.createElement('div');
+      grid.className = 'accounts-grid-items';
+      groupItems.forEach((acc) => {
+        grid.appendChild(buildAccountCard(acc));
+      });
+      section.appendChild(grid);
 
-      const actions = document.createElement('div');
-      actions.className = 'account-card-actions';
-      if (isWebUrl(acc.url)) {
-        const link = document.createElement('a');
-        link.className = 'btn btn-ghost btn-xs';
-        link.href = /^https?:\/\//i.test(acc.url) ? acc.url : 'https://' + acc.url;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.textContent = 'Buka';
-        actions.appendChild(link);
-      }
-      const editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'btn btn-ghost btn-xs';
-      editBtn.textContent = 'Edit';
-      editBtn.addEventListener('click', () => openAccountModal(acc));
-
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'btn btn-ghost btn-xs text-danger';
-      delBtn.textContent = 'Hapus';
-      delBtn.addEventListener('click', () => confirmDeleteAccount(acc));
-
-      actions.append(editBtn, delBtn);
-      head.append(titleWrap, actions);
-      card.appendChild(head);
-
-      // Host / IP / URL row
-      if (acc.url) {
-        card.appendChild(createCopyFieldRow('Host / IP', acc.url, 'Host / IP'));
-      }
-
-      // Username row
-      if (acc.username) {
-        card.appendChild(createCopyFieldRow('Username', acc.username, 'Username'));
-      }
-
-      // Secret / Password row
-      if (acc.secretEnc) {
-        const secRow = document.createElement('div');
-        secRow.className = 'account-field-row';
-        const label = document.createElement('span');
-        label.className = 'account-field-label';
-        label.textContent = 'Sandi / PIN';
-        const val = document.createElement('code');
-        val.className = 'account-field-value';
-        val.textContent = '••••••••••••';
-        let revealed = false;
-        let cachedPlain = '';
-
-        const toggleBtn = document.createElement('button');
-        toggleBtn.type = 'button';
-        toggleBtn.className = 'btn btn-ghost btn-xs';
-        toggleBtn.textContent = 'Lihat';
-        toggleBtn.addEventListener('click', async () => {
-          touchAutoLock();
-          if (revealed) {
-            revealed = false;
-            val.textContent = '••••••••••••';
-            toggleBtn.textContent = 'Lihat';
-            return;
-          }
-          try {
-            if (!cachedPlain) {
-              cachedPlain = await decryptSecret(acc.secretEnc, state.vaultPassphrase);
-            }
-            revealed = true;
-            val.textContent = cachedPlain;
-            toggleBtn.textContent = 'Sembunyi';
-          } catch (err) {
-            window.BerKalaApp.showToast('PIN Brankas tidak cocok untuk akun ini.', true);
-          }
-        });
-
-        const copyBtn = document.createElement('button');
-        copyBtn.type = 'button';
-        copyBtn.className = 'btn btn-secondary btn-xs';
-        copyBtn.textContent = 'Salin';
-        copyBtn.addEventListener('click', async () => {
-          touchAutoLock();
-          try {
-            if (!cachedPlain) {
-              cachedPlain = await decryptSecret(acc.secretEnc, state.vaultPassphrase);
-            }
-            copyText(cachedPlain, 'Sandi');
-          } catch (err) {
-            window.BerKalaApp.showToast('PIN Brankas tidak cocok untuk akun ini.', true);
-          }
-        });
-
-        secRow.append(label, val, toggleBtn, copyBtn);
-        card.appendChild(secRow);
-      }
-
-      if (acc.notes) {
-        const noteEl = document.createElement('p');
-        noteEl.className = 'account-notes';
-        noteEl.textContent = acc.notes;
-        card.appendChild(noteEl);
-      }
-
-      grid.appendChild(card);
+      container.appendChild(section);
     });
 
     showState('content');
@@ -374,6 +438,7 @@
       } catch (err) {
         // Abaikan kuota storage penuh
       }
+      renderCategoryFilterBar();
       renderAccountsList();
     } catch (err) {
       let cached = [];
@@ -384,6 +449,7 @@
       }
       if (Array.isArray(cached) && cached.length > 0) {
         state.accounts = cached;
+        renderCategoryFilterBar();
         renderAccountsList();
         window.BerKalaApp.showToast('Menampilkan cache offline Brankas Akun.');
       } else {
@@ -401,6 +467,9 @@
       ? 'Ubah Akun'
       : 'Tambah Akun Baru';
     document.getElementById('account-service-input').value = isEdit ? account.serviceName : '';
+    document.getElementById('account-category-select').value = isEdit
+      ? normalizeCategory(account.category)
+      : state.activeCategory || 'Website';
     document.getElementById('account-visibility-select').value = isEdit
       ? account.visibility || 'family'
       : 'family';
@@ -456,7 +525,7 @@
 
       const payload = {
         serviceName: serviceName,
-        category: '',
+        category: document.getElementById('account-category-select').value,
         visibility: document.getElementById('account-visibility-select').value,
         username: document.getElementById('account-username-input').value.trim(),
         secretEnc: secretEnc,

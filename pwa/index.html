@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.12.8">
+  <link rel="stylesheet" href="./css/style.css?v=1.12.9">
 </head>
 <body>
   <!-- Splash Loading Awal (sebelum sesi terverifikasi) -->
@@ -736,6 +736,8 @@
                 <button id="btn-new-account" type="button" class="btn btn-primary btn-sm">+ Tambah Akun</button>
               </div>
             </div>
+
+            <div id="accounts-category-bar" class="label-filter-bar" role="tablist" aria-label="Filter kategori akun"></div>
 
             <div id="accounts-loading" class="state-box" hidden>
               <div class="spinner" aria-hidden="true"></div>
@@ -1783,12 +1785,22 @@
           <label for="account-service-input">Nama Layanan</label>
           <input id="account-service-input" type="text" placeholder="Contoh: Wi-Fi Rumah, Netflix, BCA" required>
         </div>
-        <div class="field">
-          <label for="account-visibility-select">Akses</label>
-          <select id="account-visibility-select">
-            <option value="family">Keluarga (Semua Anggota)</option>
-            <option value="private">Pribadi (Hanya Saya)</option>
-          </select>
+        <div class="field-row">
+          <div class="field">
+            <label for="account-category-select">Kategori</label>
+            <select id="account-category-select">
+              <option value="Website">Website</option>
+              <option value="SSH & Server">SSH &amp; Server</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="account-visibility-select">Akses</label>
+            <select id="account-visibility-select">
+              <option value="family">Keluarga (Semua Anggota)</option>
+              <option value="private">Pribadi (Hanya Saya)</option>
+            </select>
+          </div>
         </div>
         <div class="field">
           <label for="account-username-input">Username / Email / ID Pelanggan</label>
@@ -1836,16 +1848,16 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.12.8"></script>
-  <script src="./js/api.js?v=1.12.8"></script>
-  <script src="./js/auth.js?v=1.12.8"></script>
-  <script src="./js/files.js?v=1.12.8"></script>
-  <script src="./js/pdf.js?v=1.12.8"></script>
-  <script src="./js/notes.js?v=1.12.8"></script>
-  <script src="./js/bills.js?v=1.12.8"></script>
-  <script src="./js/agenda.js?v=1.12.8"></script>
-  <script src="./js/accounts.js?v=1.12.8"></script>
-  <script src="./js/family.js?v=1.12.8"></script>
-  <script src="./js/app.js?v=1.12.8"></script>
+  <script src="./config.js?v=1.12.9"></script>
+  <script src="./js/api.js?v=1.12.9"></script>
+  <script src="./js/auth.js?v=1.12.9"></script>
+  <script src="./js/files.js?v=1.12.9"></script>
+  <script src="./js/pdf.js?v=1.12.9"></script>
+  <script src="./js/notes.js?v=1.12.9"></script>
+  <script src="./js/bills.js?v=1.12.9"></script>
+  <script src="./js/agenda.js?v=1.12.9"></script>
+  <script src="./js/accounts.js?v=1.12.9"></script>
+  <script src="./js/family.js?v=1.12.9"></script>
+  <script src="./js/app.js?v=1.12.9"></script>
 </body>
 </html>
