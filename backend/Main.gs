@@ -155,6 +155,20 @@ function doPost(e) {
         data = deleteLabel(payload.id);
         break;
 
+      // Brankas Akun Keluarga & Pribadi
+      case 'listAccounts':
+        data = listAccounts(payload, user);
+        break;
+      case 'createAccount':
+        data = createAccount(payload, user);
+        break;
+      case 'updateAccount':
+        data = updateAccount(payload.id, payload, user);
+        break;
+      case 'deleteAccount':
+        data = deleteAccount(payload.id, user);
+        break;
+
       // Tagihan Bulanan
       case 'getMonthlyBills':
         data = getMonthlyBills(payload.period || '');

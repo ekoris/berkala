@@ -176,7 +176,7 @@
     bar.innerHTML = '';
 
     const tags = state.availableTags || [];
-    if (tags.length === 0 && !state.activeTag) {
+    if (!state.isRoot || (tags.length === 0 && !state.activeTag)) {
       bar.hidden = true;
       return;
     }
@@ -853,20 +853,11 @@
 
     let visibleFiles = state.files;
     let visibleFolders = state.folders;
-    if (state.activeTag && !isSearchingOrGlobalTag) {
-      const targetTag = state.activeTag.toLowerCase();
-      visibleFiles = state.files.filter((f) =>
-        (f.tags || []).some((t) => t.toLowerCase() === targetTag)
-      );
-      visibleFolders = state.folders.filter((f) =>
-        (f.tags || []).some((t) => t.toLowerCase() === targetTag)
-      );
-    }
 
     if (visibleFolders.length === 0 && visibleFiles.length === 0) {
       showState(
         'empty',
-        isSearchingOrGlobalTag || state.activeTag
+        isSearchingOrGlobalTag
           ? 'Tidak ada folder atau berkas yang cocok dengan pencarian atau tag ini.'
           : 'Kategori ini masih kosong. Ketuk + Upload atau + Folder di atas.'
       );

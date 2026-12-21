@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.12.5">
+  <link rel="stylesheet" href="./css/style.css?v=1.12.6">
 </head>
 <body>
   <!-- Splash Loading Awal (sebelum sesi terverifikasi) -->
@@ -124,6 +124,13 @@
             <line x1="3" y1="10" x2="21" y2="10"/>
           </svg>
           <span>Agenda</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="accounts">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <span>Brankas Akun</span>
         </button>
         <button type="button" class="nav-item" data-tab="family">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -695,6 +702,57 @@
           </div>
 
           <div id="agenda-list" class="agenda-list" hidden></div>
+        </section>
+
+        <!-- TAB: BRANKAS AKUN -->
+        <section id="view-accounts" class="tab-view" hidden>
+          <div id="accounts-lock-gate" class="vault-lock-card">
+            <div class="vault-lock-icon" aria-hidden="true">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+            </div>
+            <h2 class="card-heading">Brankas Akun Terkunci</h2>
+            <p class="muted-note">Masukkan PIN / Sandi Brankas untuk membuka &amp; mendekripsi kata sandi akun secara lokal di perangkat ini. Sandi Brankas tidak pernah dikirim ke server.</p>
+            <form id="accounts-unlock-form" class="vault-unlock-form">
+              <input id="accounts-vault-pin" type="password" autocomplete="current-password" placeholder="Masukkan PIN / Sandi Brankas" required>
+              <button type="submit" class="btn btn-primary">Buka Brankas</button>
+            </form>
+          </div>
+
+          <div id="accounts-vault-body" hidden>
+            <div class="toolbar">
+              <div class="search-box">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <input id="accounts-search-input" type="search" placeholder="Cari layanan, username, catatan..." aria-label="Cari akun">
+                <button id="accounts-search-clear" type="button" class="search-clear" aria-label="Hapus pencarian" hidden>Batal</button>
+              </div>
+              <div class="toolbar-actions">
+                <button id="btn-lock-vault" type="button" class="btn btn-secondary btn-sm">Kunci</button>
+                <button id="btn-new-account" type="button" class="btn btn-primary btn-sm">+ Tambah Akun</button>
+              </div>
+            </div>
+
+            <div id="accounts-category-bar" class="label-filter-bar" role="tablist" aria-label="Filter kategori akun"></div>
+
+            <div id="accounts-loading" class="state-box" hidden>
+              <div class="spinner" aria-hidden="true"></div>
+              <p>Memuat Brankas Akun...</p>
+            </div>
+            <div id="accounts-error" class="state-box state-error" hidden>
+              <p id="accounts-error-msg">Gagal memuat Brankas Akun.</p>
+              <button id="btn-accounts-retry" type="button" class="btn btn-secondary">Coba Lagi</button>
+            </div>
+            <div id="accounts-empty" class="state-box" hidden>
+              <p id="accounts-empty-msg">Belum ada akun tersimpan.</p>
+            </div>
+
+            <div id="accounts-grid" class="accounts-grid" hidden></div>
+          </div>
         </section>
 
         <!-- TAB 3: MANAJEMEN KELUARGA -->
@@ -1669,6 +1727,16 @@
         <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
       </div>
       <div class="modal-body more-menu-body">
+        <button type="button" class="more-menu-item" data-tab="accounts">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <div class="more-menu-text">
+            <span class="more-menu-label">Brankas Akun</span>
+            <span class="more-menu-desc">Simpan akun &amp; sandi terenkripsi</span>
+          </div>
+        </button>
         <button type="button" class="more-menu-item" data-tab="pdf">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
@@ -1706,6 +1774,64 @@
       </div>
     </div>
 
+    <!-- Modal: Tambah/Ubah Akun Brankas -->
+    <div id="modal-account" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-account-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-account-title" class="modal-title">Tambah Akun Baru</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <form id="form-account" class="modal-body stack-form">
+        <div class="field">
+          <label for="account-service-input">Nama Layanan</label>
+          <input id="account-service-input" type="text" placeholder="Contoh: Wi-Fi Rumah, Netflix, BCA" required>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="account-category-select">Kategori</label>
+            <select id="account-category-select">
+              <option value="Utilitas">Utilitas</option>
+              <option value="Hiburan">Hiburan</option>
+              <option value="Keuangan">Keuangan</option>
+              <option value="Belanja">Belanja</option>
+              <option value="Pendidikan">Pendidikan</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="account-visibility-select">Akses</label>
+            <select id="account-visibility-select">
+              <option value="family">Keluarga (Semua Anggota)</option>
+              <option value="private">Pribadi (Hanya Saya)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="account-username-input">Username / Email / ID Pelanggan</label>
+          <input id="account-username-input" type="text" autocomplete="off" placeholder="email@contoh.com atau nomor pelanggan">
+        </div>
+        <div class="field">
+          <label for="account-secret-input">Password / PIN (dienkripsi lokal)</label>
+          <div class="account-secret-input-wrap">
+            <input id="account-secret-input" type="password" autocomplete="new-password" placeholder="Password atau PIN">
+            <button id="btn-toggle-account-secret" type="button" class="btn btn-ghost btn-sm">Lihat</button>
+            <button id="btn-generate-account-secret" type="button" class="btn btn-secondary btn-sm">Acak</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="account-url-input">URL / Link Login (opsional)</label>
+          <input id="account-url-input" type="text" placeholder="https://...">
+        </div>
+        <div class="field">
+          <label for="account-notes-input">Catatan (opsional)</label>
+          <textarea id="account-notes-input" rows="2" placeholder="Info tambahan, PIN cadangan, atau jatuh tempo..."></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+          <button id="btn-save-account" type="submit" class="btn btn-primary">Simpan Akun</button>
+        </div>
+      </form>
+    </div>
+
     <!-- Modal: Konfirmasi Hapus -->
     <div id="modal-confirm" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title" hidden>
       <div class="modal-header">
@@ -1725,15 +1851,16 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.12.5"></script>
-  <script src="./js/api.js?v=1.12.5"></script>
-  <script src="./js/auth.js?v=1.12.5"></script>
-  <script src="./js/files.js?v=1.12.5"></script>
-  <script src="./js/pdf.js?v=1.12.5"></script>
-  <script src="./js/notes.js?v=1.12.5"></script>
-  <script src="./js/bills.js?v=1.12.5"></script>
-  <script src="./js/agenda.js?v=1.12.5"></script>
-  <script src="./js/family.js?v=1.12.5"></script>
-  <script src="./js/app.js?v=1.12.5"></script>
+  <script src="./config.js?v=1.12.6"></script>
+  <script src="./js/api.js?v=1.12.6"></script>
+  <script src="./js/auth.js?v=1.12.6"></script>
+  <script src="./js/files.js?v=1.12.6"></script>
+  <script src="./js/pdf.js?v=1.12.6"></script>
+  <script src="./js/notes.js?v=1.12.6"></script>
+  <script src="./js/bills.js?v=1.12.6"></script>
+  <script src="./js/agenda.js?v=1.12.6"></script>
+  <script src="./js/accounts.js?v=1.12.6"></script>
+  <script src="./js/family.js?v=1.12.6"></script>
+  <script src="./js/app.js?v=1.12.6"></script>
 </body>
 </html>

@@ -23,6 +23,7 @@
     notes: 'Catatan Keluarga',
     bills: 'Tagihan Bulanan',
     agenda: 'Agenda Keluarga',
+    accounts: 'Brankas Akun',
     family: 'Manajemen Keluarga',
     settings: 'Pengaturan'
   };
@@ -33,6 +34,7 @@
     notes: '/catatan',
     bills: '/tagihan',
     agenda: '/agenda',
+    accounts: '/akun',
     family: '/keluarga',
     settings: '/pengaturan'
   };
@@ -49,6 +51,9 @@
     '/bills': 'bills',
     '/agenda': 'agenda',
     '/kalender': 'agenda',
+    '/akun': 'accounts',
+    '/brankas': 'accounts',
+    '/accounts': 'accounts',
     '/keluarga': 'family',
     '/family': 'family',
     '/pengaturan': 'settings',
@@ -199,7 +204,7 @@
   }
 
   /* ---- Tabs ---- */
-  const SECONDARY_TABS = new Set(['pdf', 'family', 'settings']);
+  const SECONDARY_TABS = new Set(['accounts', 'pdf', 'family', 'settings']);
 
   function switchTab(tabName, options) {
     const opts = options || {};
@@ -269,6 +274,10 @@
     if (targetTab === 'agenda' && !agendaLoadedOnce) {
       agendaLoadedOnce = true;
       window.BerKalaAgenda.loadInitial();
+    }
+
+    if (targetTab === 'accounts' && window.BerKalaAccounts) {
+      window.BerKalaAccounts.loadInitial();
     }
 
     if (targetTab === 'family' && !familyLoadedOnce) {
@@ -430,6 +439,7 @@
       agendaLoadedOnce = false;
       familyLoadedOnce = false;
       reminderLoadedOnce = false;
+      if (window.BerKalaAccounts) window.BerKalaAccounts.lock();
       window.BerKalaAuth.signOut();
     });
     document.getElementById('btn-settings-logout').addEventListener('click', () => {
@@ -439,6 +449,7 @@
       agendaLoadedOnce = false;
       familyLoadedOnce = false;
       reminderLoadedOnce = false;
+      if (window.BerKalaAccounts) window.BerKalaAccounts.lock();
       window.BerKalaAuth.signOut();
     });
 
@@ -1034,6 +1045,9 @@
     window.BerKalaNotes.bindEvents();
     window.BerKalaBills.bindEvents();
     window.BerKalaAgenda.bindEvents();
+    if (window.BerKalaAccounts) {
+      window.BerKalaAccounts.bindEvents();
+    }
     window.BerKalaFamily.bindEvents();
 
     const authenticated = await window.BerKalaAuth.init({

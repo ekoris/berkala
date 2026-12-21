@@ -177,6 +177,7 @@ function setupInitial() {
     ensureMembersSheet_(spreadsheet);
     ensureBillsSheets_(spreadsheet);
     ensureAgendasSheet_(spreadsheet);
+    ensureAccountsSheet_(spreadsheet);
   }
 }
 
@@ -208,4 +209,5 @@ function ensureSheetsSchema_(spreadsheet) {
   ensureMembersSheet_(spreadsheet);
   ensureBillsSheets_(spreadsheet);
   ensureAgendasSheet_(spreadsheet);
+  ensureAccountsSheet_(spreadsheet);
 }

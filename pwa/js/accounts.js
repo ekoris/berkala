@@ -1,0 +1,628 @@
+/**
+ * BerKala - Brankas Akun Keluarga & Pribadi (Terenkripsi AES-GCM Client-Side)
+ */
+(function (window) {
+  const ACCOUNTS_CACHE_KEY = 'berkala_accounts_cache_v1';
+  const CATEGORIES = ['Utilitas', 'Hiburan', 'Keuangan', 'Belanja', 'Pendidikan', 'Lainnya'];
+  const AUTO_LOCK_MS = 5 * 60 * 1000;
+
+  const state = {
+    accounts: [],
+    query: '',
+    activeCategory: '',
+    editingAccount: null,
+    vaultPassphrase: '',
+    unlocked: false,
+    loadedOnce: false
+  };
+
+  let searchTimer = null;
+  let autoLockTimer = null;
+
+  /* ---- Web Crypto (AES-GCM + PBKDF2) ---- */
+  function bytesToBase64(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) {
+      bin += String.fromCharCode(bytes[i]);
+    }
+    return btoa(bin);
+  }
+
+  function base64ToBytes(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return bytes;
+  }
+
+  async function deriveAesKey(passphrase, saltBytes) {
+    const enc = new TextEncoder();
+    const keyMaterial = await window.crypto.subtle.importKey(
+      'raw',
+      enc.encode(passphrase),
+      { name: 'PBKDF2' },
+      false,
+      ['deriveKey']
+    );
+    return window.crypto.subtle.deriveKey(
+      {
+        name: 'PBKDF2',
+        salt: saltBytes,
+        iterations: 120000,
+        hash: 'SHA-256'
+      },
+      keyMaterial,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  }
+
+  async function encryptSecret(plainText, passphrase) {
+    const text = String(plainText || '');
+    if (!text) return '';
+    if (!window.crypto || !window.crypto.subtle) {
+      throw new Error('Browser tidak mendukung enkripsi Web Crypto.');
+    }
+    const salt = window.crypto.getRandomValues(new Uint8Array(16));
+    const iv = window.crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveAesKey(passphrase, salt);
+    const enc = new TextEncoder();
+    const cipherBuf = await window.crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv: iv },
+      key,
+      enc.encode(text)
+    );
+    return JSON.stringify({
+      v: 1,
+      s: bytesToBase64(salt),
+      iv: bytesToBase64(iv),
+      ct: bytesToBase64(new Uint8Array(cipherBuf))
+    });
+  }
+
+  async function decryptSecret(secretEnc, passphrase) {
+    const raw = String(secretEnc || '').trim();
+    if (!raw) return '';
+    if (!window.crypto || !window.crypto.subtle) {
+      throw new Error('Browser tidak mendukung enkripsi Web Crypto.');
+    }
+    let payload;
+    try {
+      payload = JSON.parse(raw);
+    } catch (err) {
+      throw new Error('Format data terenkripsi tidak valid.');
+    }
+    if (!payload || !payload.s || !payload.iv || !payload.ct) {
+      throw new Error('Data terenkripsi tidak lengkap.');
+    }
+    const salt = base64ToBytes(payload.s);
+    const iv = base64ToBytes(payload.iv);
+    const ct = base64ToBytes(payload.ct);
+    const key = await deriveAesKey(passphrase, salt);
+    const plainBuf = await window.crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: iv },
+      key,
+      ct
+    );
+    return new TextDecoder().decode(plainBuf);
+  }
+
+  function generateRandomPassword(length) {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*?';
+    const len = length || 16;
+    const random = window.crypto.getRandomValues(new Uint32Array(len));
+    let out = '';
+    for (let i = 0; i < len; i++) {
+      out += chars[random[i] % chars.length];
+    }
+    return out;
+  }
+
+  /* ---- Auto-Lock & UI State ---- */
+  function touchAutoLock() {
+    if (autoLockTimer) clearTimeout(autoLockTimer);
+    if (!state.unlocked) return;
+    autoLockTimer = setTimeout(() => {
+      lockVault(true);
+    }, AUTO_LOCK_MS);
+  }
+
+  function lockVault(isTimeout) {
+    state.vaultPassphrase = '';
+    state.unlocked = false;
+    if (autoLockTimer) {
+      clearTimeout(autoLockTimer);
+      autoLockTimer = null;
+    }
+    const pinInput = document.getElementById('accounts-vault-pin');
+    if (pinInput) pinInput.value = '';
+    renderVaultView();
+    if (isTimeout) {
+      window.BerKalaApp.showToast('Brankas Akun terkunci otomatis karena tidak aktif.');
+    }
+  }
+
+  function showState(mode, message) {
+    document.getElementById('accounts-loading').hidden = mode !== 'loading';
+    document.getElementById('accounts-error').hidden = mode !== 'error';
+    document.getElementById('accounts-empty').hidden = mode !== 'empty';
+    document.getElementById('accounts-grid').hidden = mode !== 'content';
+
+    if (mode === 'error' && message) {
+      document.getElementById('accounts-error-msg').textContent = message;
+    }
+    if (mode === 'empty' && message) {
+      document.getElementById('accounts-empty-msg').textContent = message;
+    }
+  }
+
+  function renderVaultView() {
+    const lockGate = document.getElementById('accounts-lock-gate');
+    const vaultBody = document.getElementById('accounts-vault-body');
+    if (!lockGate || !vaultBody) return;
+
+    lockGate.hidden = state.unlocked;
+    vaultBody.hidden = !state.unlocked;
+  }
+
+  function renderCategoryFilterBar() {
+    const bar = document.getElementById('accounts-category-bar');
+    if (!bar) return;
+    bar.innerHTML = '';
+
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = state.activeCategory === '' ? 'label-chip active' : 'label-chip';
+    allBtn.textContent = 'Semua';
+    allBtn.addEventListener('click', () => {
+      state.activeCategory = '';
+      renderCategoryFilterBar();
+      renderAccountsList();
+    });
+    bar.appendChild(allBtn);
+
+    CATEGORIES.forEach((cat) => {
+      const isActive = state.activeCategory === cat;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = isActive ? 'label-chip active' : 'label-chip';
+      btn.textContent = cat;
+      btn.addEventListener('click', () => {
+        state.activeCategory = isActive ? '' : cat;
+        renderCategoryFilterBar();
+        renderAccountsList();
+      });
+      bar.appendChild(btn);
+    });
+  }
+
+  function getFilteredAccounts() {
+    const q = state.query.trim().toLowerCase();
+    const cat = state.activeCategory;
+    return (state.accounts || []).filter((acc) => {
+      if (cat && acc.category !== cat) return false;
+      if (q) {
+        const hay = [acc.serviceName, acc.category, acc.username, acc.notes]
+          .join(' ')
+          .toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+  }
+
+  async function copyText(text, label) {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      window.BerKalaApp.showToast((label || 'Teks') + ' disalin ke clipboard.');
+    } catch (err) {
+      window.BerKalaApp.showToast('Gagal menyalin ke clipboard.', true);
+    }
+  }
+
+  function renderAccountsList() {
+    if (!state.unlocked) return;
+    const grid = document.getElementById('accounts-grid');
+    grid.innerHTML = '';
+
+    const items = getFilteredAccounts();
+    if (items.length === 0) {
+      showState(
+        'empty',
+        state.query || state.activeCategory
+          ? 'Tidak ada akun yang cocok dengan filter atau pencarian ini.'
+          : 'Belum ada akun tersimpan. Ketuk + Tambah Akun untuk mulai.'
+      );
+      return;
+    }
+
+    items.forEach((acc) => {
+      const card = document.createElement('article');
+      card.className = 'account-card';
+
+      const head = document.createElement('div');
+      head.className = 'account-card-head';
+
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'account-title-wrap';
+      const title = document.createElement('h3');
+      title.className = 'account-title';
+      title.textContent = acc.serviceName;
+
+      const badges = document.createElement('div');
+      badges.className = 'account-badges';
+      const catBadge = document.createElement('span');
+      catBadge.className = 'account-badge';
+      catBadge.textContent = acc.category || 'Lainnya';
+      const visBadge = document.createElement('span');
+      visBadge.className =
+        acc.visibility === 'private' ? 'account-badge is-private' : 'account-badge is-family';
+      visBadge.textContent = acc.visibility === 'private' ? 'Pribadi' : 'Keluarga';
+      badges.append(catBadge, visBadge);
+      titleWrap.append(title, badges);
+
+      const actions = document.createElement('div');
+      actions.className = 'account-card-actions';
+      if (acc.url) {
+        const link = document.createElement('a');
+        link.className = 'btn btn-ghost btn-xs';
+        link.href = /^https?:\/\//i.test(acc.url) ? acc.url : 'https://' + acc.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'Buka';
+        actions.appendChild(link);
+      }
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn btn-ghost btn-xs';
+      editBtn.textContent = 'Edit';
+      editBtn.addEventListener('click', () => openAccountModal(acc));
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-ghost btn-xs text-danger';
+      delBtn.textContent = 'Hapus';
+      delBtn.addEventListener('click', () => confirmDeleteAccount(acc));
+
+      actions.append(editBtn, delBtn);
+      head.append(titleWrap, actions);
+      card.appendChild(head);
+
+      // Username row
+      if (acc.username) {
+        const userRow = document.createElement('div');
+        userRow.className = 'account-field-row';
+        const label = document.createElement('span');
+        label.className = 'account-field-label';
+        label.textContent = 'Username';
+        const val = document.createElement('code');
+        val.className = 'account-field-value';
+        val.textContent = acc.username;
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'btn btn-secondary btn-xs';
+        copyBtn.textContent = 'Salin';
+        copyBtn.addEventListener('click', () => {
+          touchAutoLock();
+          copyText(acc.username, 'Username');
+        });
+        userRow.append(label, val, copyBtn);
+        card.appendChild(userRow);
+      }
+
+      // Secret / Password row
+      if (acc.secretEnc) {
+        const secRow = document.createElement('div');
+        secRow.className = 'account-field-row';
+        const label = document.createElement('span');
+        label.className = 'account-field-label';
+        label.textContent = 'Sandi / PIN';
+        const val = document.createElement('code');
+        val.className = 'account-field-value';
+        val.textContent = '••••••••••••';
+        let revealed = false;
+        let cachedPlain = '';
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'btn btn-ghost btn-xs';
+        toggleBtn.textContent = 'Lihat';
+        toggleBtn.addEventListener('click', async () => {
+          touchAutoLock();
+          if (revealed) {
+            revealed = false;
+            val.textContent = '••••••••••••';
+            toggleBtn.textContent = 'Lihat';
+            return;
+          }
+          try {
+            if (!cachedPlain) {
+              cachedPlain = await decryptSecret(acc.secretEnc, state.vaultPassphrase);
+            }
+            revealed = true;
+            val.textContent = cachedPlain;
+            toggleBtn.textContent = 'Sembunyi';
+          } catch (err) {
+            window.BerKalaApp.showToast('PIN Brankas tidak cocok untuk akun ini.', true);
+          }
+        });
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'btn btn-secondary btn-xs';
+        copyBtn.textContent = 'Salin';
+        copyBtn.addEventListener('click', async () => {
+          touchAutoLock();
+          try {
+            if (!cachedPlain) {
+              cachedPlain = await decryptSecret(acc.secretEnc, state.vaultPassphrase);
+            }
+            copyText(cachedPlain, 'Sandi');
+          } catch (err) {
+            window.BerKalaApp.showToast('PIN Brankas tidak cocok untuk akun ini.', true);
+          }
+        });
+
+        secRow.append(label, val, toggleBtn, copyBtn);
+        card.appendChild(secRow);
+      }
+
+      if (acc.notes) {
+        const noteEl = document.createElement('p');
+        noteEl.className = 'account-notes';
+        noteEl.textContent = acc.notes;
+        card.appendChild(noteEl);
+      }
+
+      grid.appendChild(card);
+    });
+
+    showState('content');
+  }
+
+  async function loadAccounts() {
+    if (!state.unlocked) return;
+    showState('loading');
+    try {
+      const data = await window.BerKalaApi.callApi('listAccounts', {});
+      state.accounts = data.accounts || [];
+      state.loadedOnce = true;
+      try {
+        localStorage.setItem(ACCOUNTS_CACHE_KEY, JSON.stringify(state.accounts));
+      } catch (err) {
+        // Abaikan kuota storage penuh
+      }
+      renderCategoryFilterBar();
+      renderAccountsList();
+    } catch (err) {
+      let cached = [];
+      try {
+        cached = JSON.parse(localStorage.getItem(ACCOUNTS_CACHE_KEY) || '[]');
+      } catch (e) {
+        cached = [];
+      }
+      if (Array.isArray(cached) && cached.length > 0) {
+        state.accounts = cached;
+        renderCategoryFilterBar();
+        renderAccountsList();
+        window.BerKalaApp.showToast('Menampilkan cache offline Brankas Akun.');
+      } else {
+        showState('error', err.message || 'Gagal memuat Brankas Akun.');
+      }
+    }
+  }
+
+  async function openAccountModal(account) {
+    touchAutoLock();
+    state.editingAccount = account || null;
+    const isEdit = Boolean(account);
+
+    document.getElementById('modal-account-title').textContent = isEdit
+      ? 'Ubah Akun'
+      : 'Tambah Akun Baru';
+    document.getElementById('account-service-input').value = isEdit ? account.serviceName : '';
+    document.getElementById('account-category-select').value = isEdit
+      ? account.category || 'Lainnya'
+      : 'Utilitas';
+    document.getElementById('account-visibility-select').value = isEdit
+      ? account.visibility || 'family'
+      : 'family';
+    document.getElementById('account-username-input').value = isEdit ? account.username || '' : '';
+    document.getElementById('account-url-input').value = isEdit ? account.url || '' : '';
+    document.getElementById('account-notes-input').value = isEdit ? account.notes || '' : '';
+
+    const secretInput = document.getElementById('account-secret-input');
+    secretInput.type = 'password';
+    document.getElementById('btn-toggle-account-secret').textContent = 'Lihat';
+    secretInput.value = '';
+    secretInput.placeholder = isEdit && account.secretEnc
+      ? 'Kosongkan jika tidak ingin mengubah sandi'
+      : 'Password atau PIN';
+
+    if (isEdit && account.secretEnc) {
+      try {
+        secretInput.value = await decryptSecret(account.secretEnc, state.vaultPassphrase);
+      } catch (err) {
+        // Jika kunci berbeda, biarkan kosong dengan placeholder agar bisa ditimpa jika perlu
+      }
+    }
+
+    window.BerKalaApp.openModal('modal-account');
+    document.getElementById('account-service-input').focus();
+  }
+
+  async function submitAccountForm(e) {
+    e.preventDefault();
+    touchAutoLock();
+    const serviceName = document.getElementById('account-service-input').value.trim();
+    if (!serviceName) {
+      window.BerKalaApp.showToast('Nama layanan wajib diisi.', true);
+      return;
+    }
+
+    const btn = document.getElementById('btn-save-account');
+    const prevText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Menyimpan...';
+    window.BerKalaApp.setModalBusy(true);
+
+    try {
+      const plainSecret = document.getElementById('account-secret-input').value;
+      let secretEnc;
+      if (plainSecret) {
+        secretEnc = await encryptSecret(plainSecret, state.vaultPassphrase);
+      } else if (state.editingAccount && state.editingAccount.secretEnc) {
+        secretEnc = state.editingAccount.secretEnc;
+      } else {
+        secretEnc = '';
+      }
+
+      const payload = {
+        serviceName: serviceName,
+        category: document.getElementById('account-category-select').value,
+        visibility: document.getElementById('account-visibility-select').value,
+        username: document.getElementById('account-username-input').value.trim(),
+        secretEnc: secretEnc,
+        url: document.getElementById('account-url-input').value.trim(),
+        notes: document.getElementById('account-notes-input').value.trim()
+      };
+
+      if (state.editingAccount) {
+        await window.BerKalaApi.callApi('updateAccount', {
+          id: state.editingAccount.id,
+          ...payload
+        });
+        window.BerKalaApp.showToast('Akun berhasil diperbarui.');
+      } else {
+        await window.BerKalaApi.callApi('createAccount', payload);
+        window.BerKalaApp.showToast('Akun berhasil disimpan ke Brankas.');
+      }
+
+      window.BerKalaApp.closeModal(true);
+      await loadAccounts();
+    } catch (err) {
+      window.BerKalaApp.showToast(err.message || 'Gagal menyimpan akun.', true);
+    } finally {
+      window.BerKalaApp.setModalBusy(false);
+      btn.disabled = false;
+      btn.textContent = prevText;
+    }
+  }
+
+  function confirmDeleteAccount(account) {
+    touchAutoLock();
+    window.BerKalaApp.openConfirm(
+      'Hapus akun "' + account.serviceName + '" dari Brankas?',
+      async () => {
+        try {
+          await window.BerKalaApi.callApi('deleteAccount', { id: account.id });
+          window.BerKalaApp.showToast('Akun dihapus.');
+          await loadAccounts();
+        } catch (err) {
+          window.BerKalaApp.showToast(err.message || 'Gagal menghapus akun.', true);
+        }
+      }
+    );
+  }
+
+  function bindEvents() {
+    const unlockForm = document.getElementById('accounts-unlock-form');
+    if (unlockForm) {
+      unlockForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const pin = document.getElementById('accounts-vault-pin').value;
+        if (!pin || pin.length < 4) {
+          window.BerKalaApp.showToast('Masukkan PIN / Sandi Brankas minimal 4 karakter.', true);
+          return;
+        }
+        state.vaultPassphrase = pin;
+        state.unlocked = true;
+        touchAutoLock();
+        renderVaultView();
+        loadAccounts();
+      });
+    }
+
+    const lockBtn = document.getElementById('btn-lock-vault');
+    if (lockBtn) {
+      lockBtn.addEventListener('click', () => {
+        lockVault(false);
+        window.BerKalaApp.showToast('Brankas Akun dikunci.');
+      });
+    }
+
+    const addBtn = document.getElementById('btn-new-account');
+    if (addBtn) {
+      addBtn.addEventListener('click', () => openAccountModal(null));
+    }
+
+    const retryBtn = document.getElementById('btn-accounts-retry');
+    if (retryBtn) {
+      retryBtn.addEventListener('click', loadAccounts);
+    }
+
+    const searchInput = document.getElementById('accounts-search-input');
+    const searchClear = document.getElementById('accounts-search-clear');
+    if (searchInput && searchClear) {
+      searchInput.addEventListener('input', () => {
+        touchAutoLock();
+        const val = searchInput.value.trim();
+        searchClear.hidden = val.length === 0;
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          state.query = val;
+          renderAccountsList();
+        }, 200);
+      });
+      searchClear.addEventListener('click', () => {
+        searchInput.value = '';
+        searchClear.hidden = true;
+        state.query = '';
+        renderAccountsList();
+      });
+    }
+
+    const genBtn = document.getElementById('btn-generate-account-secret');
+    if (genBtn) {
+      genBtn.addEventListener('click', () => {
+        const input = document.getElementById('account-secret-input');
+        input.value = generateRandomPassword(16);
+        input.type = 'text';
+        document.getElementById('btn-toggle-account-secret').textContent = 'Sembunyi';
+      });
+    }
+
+    const toggleSecretBtn = document.getElementById('btn-toggle-account-secret');
+    if (toggleSecretBtn) {
+      toggleSecretBtn.addEventListener('click', () => {
+        const input = document.getElementById('account-secret-input');
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        toggleSecretBtn.textContent = show ? 'Sembunyi' : 'Lihat';
+      });
+    }
+
+    const accountForm = document.getElementById('form-account');
+    if (accountForm) {
+      accountForm.addEventListener('submit', submitAccountForm);
+    }
+  }
+
+  window.BerKalaAccounts = {
+    bindEvents: bindEvents,
+    loadInitial: () => {
+      renderVaultView();
+      if (state.unlocked) {
+        loadAccounts();
+      }
+    },
+    lock: () => lockVault(false),
+    refresh: () => {
+      if (state.unlocked) return loadAccounts();
+    }
+  };
+})(window);
