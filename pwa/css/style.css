@@ -4242,6 +4242,36 @@ textarea {
   gap: 10px;
 }
 
+.accounts-subgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.accounts-subgroup-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+  padding-left: 2px;
+}
+
+.accounts-subgroup-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
 .accounts-grid-items {
   display: grid;
   grid-template-columns: 1fr;

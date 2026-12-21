@@ -16,8 +16,14 @@ var ACCOUNTS_HEADERS = [
   'owner_name',
   'created_at',
   'updated_at',
-  'updated_by'
+  'updated_by',
+  'tag'
 ];
+
+function normalizeAccountTag_(raw) {
+  var first = String(raw || '').split(',')[0].trim();
+  return first.replace(/^#+/, '').trim();
+}
 
 /**
  * Memastikan sheet Accounts tersedia beserta header-nya.
@@ -32,6 +38,8 @@ function ensureAccountsSheet_(spreadsheet) {
   } else if (sheet.getLastRow() === 0) {
     sheet.appendRow(ACCOUNTS_HEADERS);
     sheet.setFrozenRows(1);
+  } else if (sheet.getLastColumn() < ACCOUNTS_HEADERS.length) {
+    sheet.getRange(1, 1, 1, ACCOUNTS_HEADERS.length).setValues([ACCOUNTS_HEADERS]);
   }
   return sheet;
 }
@@ -59,7 +67,8 @@ function mapAccountRow_(r) {
     ownerName: String(r[9] || ''),
     createdAt: String(r[10] || ''),
     updatedAt: String(r[11] || ''),
-    updatedBy: String(r[12] || '')
+    updatedBy: String(r[12] || ''),
+    tag: normalizeAccountTag_(r[13] || '')
   };
 }
 
@@ -160,7 +169,8 @@ function createAccount(payload, user) {
     ownerName,
     now,
     now,
-    ownerName
+    ownerName,
+    normalizeAccountTag_(p.tag)
   ];
 
   sheet.appendRow(row);
@@ -217,7 +227,8 @@ function updateAccount(id, payload, user) {
         ownerName,
         existing.createdAt || now,
         now,
-        updatedBy
+        updatedBy,
+        p.tag !== undefined ? normalizeAccountTag_(p.tag) : existing.tag
       ];
 
       sheet.getRange(i + 2, 1, 1, ACCOUNTS_HEADERS.length).setValues([updatedRow]);

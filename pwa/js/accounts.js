@@ -10,6 +10,7 @@
     accounts: [],
     query: '',
     activeCategory: '',
+    activeTag: '',
     editingAccount: null,
     vaultPassphrase: '',
     unlocked: false,
@@ -173,6 +174,92 @@
     return CATEGORIES.indexOf(val) !== -1 ? val : 'Lainnya';
   }
 
+  function normalizeTag(raw) {
+    const first = String(raw || '').split(',')[0].trim();
+    return first.replace(/^#+/, '').trim();
+  }
+
+  function getAvailableTags() {
+    const seen = new Map();
+    (state.accounts || []).forEach((acc) => {
+      const t = normalizeTag(acc.tag);
+      if (!t) return;
+      const key = t.toLowerCase();
+      if (!seen.has(key)) {
+        seen.set(key, t);
+      }
+    });
+    return Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
+  }
+
+  function renderTagFilterBar() {
+    const bar = document.getElementById('accounts-tag-bar');
+    if (!bar) return;
+    bar.innerHTML = '';
+
+    const tags = getAvailableTags();
+    if (tags.length === 0 && !state.activeTag) {
+      bar.hidden = true;
+      return;
+    }
+
+    bar.hidden = false;
+
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = state.activeTag === '' ? 'label-chip active' : 'label-chip';
+    allBtn.textContent = 'Semua Tag';
+    allBtn.addEventListener('click', () => {
+      state.activeTag = '';
+      renderTagFilterBar();
+      renderAccountsList();
+    });
+    bar.appendChild(allBtn);
+
+    tags.forEach((tagName) => {
+      const isActive = state.activeTag.toLowerCase() === tagName.toLowerCase();
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = isActive ? 'label-chip active' : 'label-chip';
+      btn.textContent = '#' + tagName;
+      btn.addEventListener('click', () => {
+        state.activeTag = isActive ? '' : tagName;
+        renderTagFilterBar();
+        renderAccountsList();
+      });
+      bar.appendChild(btn);
+    });
+  }
+
+  function renderTagSuggestions() {
+    const wrap = document.getElementById('account-tag-suggestions');
+    const input = document.getElementById('account-tag-input');
+    if (!wrap || !input) return;
+    wrap.innerHTML = '';
+
+    const defaults = ['pekerjaan', 'pribadi'];
+    const merged = [];
+    const seen = new Set();
+    [...defaults, ...getAvailableTags()].forEach((t) => {
+      const key = t.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(t);
+      }
+    });
+
+    merged.slice(0, 10).forEach((tagName) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tag-suggestion-btn';
+      btn.textContent = '#' + tagName;
+      btn.addEventListener('click', () => {
+        input.value = tagName;
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
   function renderCategoryFilterBar() {
     const bar = document.getElementById('accounts-category-bar');
     if (!bar) return;
@@ -207,10 +294,12 @@
   function getFilteredAccounts() {
     const q = state.query.trim().toLowerCase();
     const cat = state.activeCategory;
+    const tagFilter = state.activeTag.trim().toLowerCase();
     return (state.accounts || []).filter((acc) => {
       if (cat && normalizeCategory(acc.category) !== cat) return false;
+      if (tagFilter && normalizeTag(acc.tag).toLowerCase() !== tagFilter) return false;
       if (q) {
-        const hay = [acc.serviceName, acc.category, acc.username, acc.url, acc.notes]
+        const hay = [acc.serviceName, acc.category, acc.tag, acc.username, acc.url, acc.notes]
           .join(' ')
           .toLowerCase();
         if (hay.indexOf(q) === -1) return false;
@@ -428,7 +517,7 @@
     if (items.length === 0) {
       showState(
         'empty',
-        state.query || state.activeCategory
+        state.query || state.activeCategory || state.activeTag
           ? 'Tidak ada akun yang cocok dengan filter atau pencarian ini.'
           : 'Belum ada akun tersimpan. Ketuk + Tambah Akun untuk mulai.'
       );
@@ -452,12 +541,59 @@
       header.append(labelSpan, countSpan);
       section.appendChild(header);
 
-      const grid = document.createElement('div');
-      grid.className = 'accounts-grid-items';
-      groupItems.forEach((acc) => {
-        grid.appendChild(buildAccountCard(acc));
-      });
-      section.appendChild(grid);
+      const hasAnyTag = groupItems.some((acc) => Boolean(normalizeTag(acc.tag)));
+      if (!hasAnyTag) {
+        const grid = document.createElement('div');
+        grid.className = 'accounts-grid-items';
+        groupItems.forEach((acc) => {
+          grid.appendChild(buildAccountCard(acc));
+        });
+        section.appendChild(grid);
+      } else {
+        const tagMap = new Map();
+        groupItems.forEach((acc) => {
+          const t = normalizeTag(acc.tag);
+          const key = t ? t.toLowerCase() : '__none__';
+          if (!tagMap.has(key)) {
+            tagMap.set(key, {
+              tag: t,
+              label: t ? t : 'Tanpa Tag',
+              items: []
+            });
+          }
+          tagMap.get(key).items.push(acc);
+        });
+
+        const subGroups = Array.from(tagMap.values()).sort((a, b) => {
+          if (!a.tag && b.tag) return 1;
+          if (a.tag && !b.tag) return -1;
+          return a.label.localeCompare(b.label);
+        });
+
+        subGroups.forEach((sub) => {
+          const subWrap = document.createElement('div');
+          subWrap.className = 'accounts-subgroup';
+
+          const subHeader = document.createElement('div');
+          subHeader.className = 'accounts-subgroup-header';
+          const subLabel = document.createElement('span');
+          subLabel.textContent = sub.tag ? '— ' + sub.label : '— Tanpa Tag';
+          const subCount = document.createElement('span');
+          subCount.className = 'accounts-subgroup-count';
+          subCount.textContent = String(sub.items.length);
+          subHeader.append(subLabel, subCount);
+          subWrap.appendChild(subHeader);
+
+          const grid = document.createElement('div');
+          grid.className = 'accounts-grid-items';
+          sub.items.forEach((acc) => {
+            grid.appendChild(buildAccountCard(acc));
+          });
+          subWrap.appendChild(grid);
+
+          section.appendChild(subWrap);
+        });
+      }
 
       container.appendChild(section);
     });
@@ -478,6 +614,7 @@
         // Abaikan kuota storage penuh
       }
       renderCategoryFilterBar();
+      renderTagFilterBar();
       renderAccountsList();
     } catch (err) {
       let cached = [];
@@ -489,6 +626,7 @@
       if (Array.isArray(cached) && cached.length > 0) {
         state.accounts = cached;
         renderCategoryFilterBar();
+        renderTagFilterBar();
         renderAccountsList();
         window.BerKalaApp.showToast('Menampilkan cache offline Brankas Akun.');
       } else {
@@ -511,6 +649,10 @@
     document.getElementById('account-category-select').value = isEdit
       ? normalizeCategory(account.category)
       : state.activeCategory || 'Website';
+    document.getElementById('account-tag-input').value = isEdit
+      ? normalizeTag(account.tag)
+      : state.activeTag || '';
+    renderTagSuggestions();
     document.getElementById('account-visibility-select').value = isEdit
       ? account.visibility || 'family'
       : 'family';
@@ -569,6 +711,7 @@
       const payload = {
         serviceName: serviceName,
         category: document.getElementById('account-category-select').value,
+        tag: normalizeTag(document.getElementById('account-tag-input').value),
         visibility: document.getElementById('account-visibility-select').value,
         username: document.getElementById('account-username-input').value.trim(),
         secretEnc: secretEnc,
