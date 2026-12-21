@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.12.15">
+  <link rel="stylesheet" href="./css/style.css?v=1.12.16">
 </head>
 <body>
   <!-- Splash Loading Awal (sebelum sesi terverifikasi) -->
@@ -1327,18 +1327,20 @@
       <div class="modal-header">
         <h2 id="note-detail-title" class="modal-title">Detail Catatan</h2>
         <div class="modal-header-actions">
+          <button id="btn-note-detail-toggle-edit" type="button" class="btn btn-secondary btn-sm">Edit Teks</button>
           <button id="btn-note-detail-edit" type="button" class="btn btn-ghost btn-sm">Label &amp; Judul</button>
           <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
         </div>
       </div>
       <div class="modal-body stack-form">
         <div id="note-detail-labels" class="note-labels" hidden></div>
-        <textarea id="note-detail-content" class="note-detail-content note-detail-textarea" aria-label="Isi catatan"></textarea>
+        <div id="note-detail-preview" class="note-detail-content note-detail-preview"></div>
+        <textarea id="note-detail-content" class="note-detail-content note-detail-textarea" aria-label="Isi catatan" hidden></textarea>
         <p id="note-detail-meta" class="note-detail-meta"></p>
       </div>
       <div class="modal-footer">
         <button id="btn-note-detail-copy" type="button" class="btn btn-secondary">Salin Semua</button>
-        <button id="btn-note-detail-save" type="button" class="btn btn-primary" disabled>Simpan</button>
+        <button id="btn-note-detail-save" type="button" class="btn btn-primary" hidden disabled>Simpan</button>
       </div>
     </div>
 
@@ -1863,16 +1865,16 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.12.15"></script>
-  <script src="./js/api.js?v=1.12.15"></script>
-  <script src="./js/auth.js?v=1.12.15"></script>
-  <script src="./js/files.js?v=1.12.15"></script>
-  <script src="./js/pdf.js?v=1.12.15"></script>
-  <script src="./js/notes.js?v=1.12.15"></script>
-  <script src="./js/bills.js?v=1.12.15"></script>
-  <script src="./js/agenda.js?v=1.12.15"></script>
-  <script src="./js/accounts.js?v=1.12.15"></script>
-  <script src="./js/family.js?v=1.12.15"></script>
-  <script src="./js/app.js?v=1.12.15"></script>
+  <script src="./config.js?v=1.12.16"></script>
+  <script src="./js/api.js?v=1.12.16"></script>
+  <script src="./js/auth.js?v=1.12.16"></script>
+  <script src="./js/files.js?v=1.12.16"></script>
+  <script src="./js/pdf.js?v=1.12.16"></script>
+  <script src="./js/notes.js?v=1.12.16"></script>
+  <script src="./js/bills.js?v=1.12.16"></script>
+  <script src="./js/agenda.js?v=1.12.16"></script>
+  <script src="./js/accounts.js?v=1.12.16"></script>
+  <script src="./js/family.js?v=1.12.16"></script>
+  <script src="./js/app.js?v=1.12.16"></script>
 </body>
 </html>

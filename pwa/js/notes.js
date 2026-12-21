@@ -102,16 +102,92 @@
     return btn;
   }
 
+  function copyCodeSnippet(text) {
+    const clean = String(text || '');
+    if (!clean) return;
+    navigator.clipboard
+      .writeText(clean)
+      .then(() => {
+        const preview = clean.length > 28 ? clean.slice(0, 28) + '...' : clean;
+        window.BerKalaApp.showToast('Disalin: ' + preview);
+      })
+      .catch(() => {
+        window.BerKalaApp.showToast('Gagal menyalin kode.', true);
+      });
+  }
+
+  function renderFormattedNoteText(container, rawText) {
+    container.innerHTML = '';
+    const text = String(rawText || '');
+    if (!text) return;
+
+    const pattern = /```([\s\S]*?)```|`([^`\n]+)`/g;
+    let lastIndex = 0;
+    let match;
+
+    while ((match = pattern.exec(text)) !== null) {
+      if (match.index > lastIndex) {
+        container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+      }
+
+      const isBlock = match[1] !== undefined;
+      const codeVal = (isBlock ? match[1] : match[2]).replace(/^\n+|\n+$/g, '');
+      const codeEl = document.createElement('code');
+      codeEl.className = isBlock ? 'note-inline-code note-code-block' : 'note-inline-code';
+      codeEl.textContent = codeVal;
+      codeEl.setAttribute('title', 'Ketuk untuk menyalin');
+      codeEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        copyCodeSnippet(codeVal);
+      });
+      container.appendChild(codeEl);
+
+      lastIndex = pattern.lastIndex;
+    }
+
+    if (lastIndex < text.length) {
+      container.appendChild(document.createTextNode(text.slice(lastIndex)));
+    }
+  }
+
+  function setDetailEditMode(isEditing) {
+    const previewEl = document.getElementById('note-detail-preview');
+    const textareaEl = document.getElementById('note-detail-content');
+    const toggleBtn = document.getElementById('btn-note-detail-toggle-edit');
+    const saveBtn = document.getElementById('btn-note-detail-save');
+
+    if (previewEl) previewEl.hidden = isEditing;
+    if (textareaEl) textareaEl.hidden = !isEditing;
+    if (saveBtn) saveBtn.hidden = !isEditing;
+    if (toggleBtn) toggleBtn.textContent = isEditing ? 'Pratinjau' : 'Edit Teks';
+
+    if (isEditing && textareaEl) {
+      textareaEl.focus();
+    } else if (!isEditing && previewEl && textareaEl) {
+      renderFormattedNoteText(previewEl, textareaEl.value);
+    }
+  }
+
   function openNoteDetailModal(note) {
     state.detailNote = note;
     document.getElementById('note-detail-title').textContent = note.title || '(Tanpa Judul)';
+    const detailPreviewEl = document.getElementById('note-detail-preview');
     const detailContentEl = document.getElementById('note-detail-content');
     detailContentEl.value = note.content || '';
     detailContentEl.placeholder = 'Tulis atau edit catatan di sini...';
+    if (detailPreviewEl) {
+      if (note.content) {
+        renderFormattedNoteText(detailPreviewEl, note.content);
+      } else {
+        detailPreviewEl.textContent = '(Catatan kosong)';
+      }
+    }
     const copyBtn = document.getElementById('btn-note-detail-copy');
     if (copyBtn) copyBtn.textContent = 'Salin Semua';
     const saveBtn = document.getElementById('btn-note-detail-save');
     if (saveBtn) saveBtn.disabled = true;
+    setDetailEditMode(false);
 
     const labelsEl = document.getElementById('note-detail-labels');
     labelsEl.innerHTML = '';
@@ -162,10 +238,17 @@
       const card = document.createElement('article');
       card.className = note.pinned ? 'note-card pinned' : 'note-card';
 
-      const bodyBtn = document.createElement('button');
-      bodyBtn.type = 'button';
+      const bodyBtn = document.createElement('div');
       bodyBtn.className = 'note-card-body-btn';
+      bodyBtn.setAttribute('role', 'button');
+      bodyBtn.setAttribute('tabindex', '0');
       bodyBtn.addEventListener('click', () => openNoteDetailModal(note));
+      bodyBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openNoteDetailModal(note);
+        }
+      });
 
       const head = document.createElement('div');
       head.className = 'note-card-head';
@@ -184,7 +267,7 @@
 
       const excerpt = document.createElement('p');
       excerpt.className = 'note-excerpt';
-      excerpt.textContent = note.content || '';
+      renderFormattedNoteText(excerpt, note.content || '');
 
       bodyBtn.append(head, excerpt);
       card.appendChild(bodyBtn);
@@ -661,17 +744,27 @@
       openNoteModal(target);
     });
 
+    const detailPreviewEl = document.getElementById('note-detail-preview');
     const detailContentEl = document.getElementById('note-detail-content');
+    const detailToggleEditBtn = document.getElementById('btn-note-detail-toggle-edit');
     const detailCopyBtn = document.getElementById('btn-note-detail-copy');
     const detailSaveBtn = document.getElementById('btn-note-detail-save');
     let cachedDetailSelection = '';
 
+    if (detailToggleEditBtn) {
+      detailToggleEditBtn.addEventListener('click', () => {
+        const isCurrentlyEditing = detailContentEl && !detailContentEl.hidden;
+        setDetailEditMode(!isCurrentlyEditing);
+      });
+    }
+
     function getDetailSelectedText() {
-      if (!detailContentEl) return '';
-      const start = detailContentEl.selectionStart;
-      const end = detailContentEl.selectionEnd;
-      if (typeof start === 'number' && typeof end === 'number' && end > start) {
-        return detailContentEl.value.slice(start, end);
+      if (detailContentEl && !detailContentEl.hidden) {
+        const start = detailContentEl.selectionStart;
+        const end = detailContentEl.selectionEnd;
+        if (typeof start === 'number' && typeof end === 'number' && end > start) {
+          return detailContentEl.value.slice(start, end);
+        }
       }
       const sel = window.getSelection ? window.getSelection().toString() : '';
       return sel || '';
@@ -689,10 +782,14 @@
       }
     }
 
-    if (detailContentEl) {
+    [detailPreviewEl, detailContentEl].forEach((el) => {
+      if (!el) return;
       ['select', 'mouseup', 'touchend', 'keyup'].forEach((evt) => {
-        detailContentEl.addEventListener(evt, syncDetailCopyLabel);
+        el.addEventListener(evt, syncDetailCopyLabel);
       });
+    });
+
+    if (detailContentEl) {
       detailContentEl.addEventListener('input', () => {
         if (detailSaveBtn && state.detailNote) {
           detailSaveBtn.disabled = detailContentEl.value === (state.detailNote.content || '');
@@ -738,6 +835,7 @@
           upsertNoteLocal(saved);
           state.detailNote = saved;
           detailSaveBtn.disabled = true;
+          setDetailEditMode(false);
           window.BerKalaApp.showToast('Catatan berhasil disimpan.');
         } catch (err) {
           if (err && err.isNetworkError && window.BerKalaSync) {
