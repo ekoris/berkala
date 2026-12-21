@@ -107,9 +107,11 @@
     document.getElementById('note-detail-title').textContent = note.title || '(Tanpa Judul)';
     const detailContentEl = document.getElementById('note-detail-content');
     detailContentEl.value = note.content || '';
-    detailContentEl.placeholder = '(Catatan kosong)';
+    detailContentEl.placeholder = 'Tulis atau edit catatan di sini...';
     const copyBtn = document.getElementById('btn-note-detail-copy');
     if (copyBtn) copyBtn.textContent = 'Salin Semua';
+    const saveBtn = document.getElementById('btn-note-detail-save');
+    if (saveBtn) saveBtn.disabled = true;
 
     const labelsEl = document.getElementById('note-detail-labels');
     labelsEl.innerHTML = '';
@@ -661,6 +663,8 @@
 
     const detailContentEl = document.getElementById('note-detail-content');
     const detailCopyBtn = document.getElementById('btn-note-detail-copy');
+    const detailSaveBtn = document.getElementById('btn-note-detail-save');
+    let cachedDetailSelection = '';
 
     function getDetailSelectedText() {
       if (!detailContentEl) return '';
@@ -674,32 +678,91 @@
     }
 
     function syncDetailCopyLabel() {
-      if (!detailCopyBtn) return;
-      detailCopyBtn.textContent = getDetailSelectedText() ? 'Salin Pilihan' : 'Salin Semua';
+      const sel = getDetailSelectedText();
+      if (sel) {
+        cachedDetailSelection = sel;
+      } else if (document.activeElement === detailContentEl) {
+        cachedDetailSelection = '';
+      }
+      if (detailCopyBtn) {
+        detailCopyBtn.textContent = (sel || cachedDetailSelection) ? 'Salin Pilihan' : 'Salin Semua';
+      }
     }
 
     if (detailContentEl) {
       ['select', 'mouseup', 'touchend', 'keyup'].forEach((evt) => {
         detailContentEl.addEventListener(evt, syncDetailCopyLabel);
       });
+      detailContentEl.addEventListener('input', () => {
+        if (detailSaveBtn && state.detailNote) {
+          detailSaveBtn.disabled = detailContentEl.value === (state.detailNote.content || '');
+        }
+        syncDetailCopyLabel();
+      });
     }
 
-    detailCopyBtn.addEventListener('click', async () => {
-      if (!state.detailNote) return;
-      const selected = getDetailSelectedText();
-      const text = selected || state.detailNote.content || state.detailNote.title || '';
-      try {
-        await navigator.clipboard.writeText(text);
-        window.BerKalaApp.showToast(
-          selected ? 'Teks pilihan disalin.' : 'Semua teks catatan disalin.'
-        );
-      } catch (err) {
-        window.BerKalaApp.showToast('Gagal menyalin teks.', true);
-      }
-    });
+    if (detailCopyBtn) {
+      detailCopyBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+      });
+      detailCopyBtn.addEventListener('click', async () => {
+        if (!state.detailNote) return;
+        const selected = getDetailSelectedText() || cachedDetailSelection;
+        const text = selected || detailContentEl.value || state.detailNote.title || '';
+        try {
+          await navigator.clipboard.writeText(text);
+          window.BerKalaApp.showToast(
+            selected ? 'Teks pilihan disalin.' : 'Semua teks catatan disalin.'
+          );
+        } catch (err) {
+          window.BerKalaApp.showToast('Gagal menyalin teks.', true);
+        }
+      });
+    }
+
+    if (detailSaveBtn) {
+      detailSaveBtn.addEventListener('click', async () => {
+        if (!state.detailNote || !detailContentEl) return;
+        const newContent = detailContentEl.value;
+        const note = state.detailNote;
+        const payload = {
+          id: note.id,
+          title: note.title || '',
+          content: newContent,
+          labels: Array.isArray(note.labels) ? note.labels : [],
+          pinned: Boolean(note.pinned)
+        };
+        window.BerKalaApp.setButtonLoading(detailSaveBtn, true, 'Menyimpan...');
+        try {
+          const saved = await window.BerKalaApi.callApi('updateNote', payload);
+          upsertNoteLocal(saved);
+          state.detailNote = saved;
+          detailSaveBtn.disabled = true;
+          window.BerKalaApp.showToast('Catatan berhasil disimpan.');
+        } catch (err) {
+          if (err && err.isNetworkError && window.BerKalaSync) {
+            const now = new Date().toISOString();
+            note.content = newContent;
+            note.updatedAt = now;
+            window.BerKalaSync.enqueue('updateNote', payload);
+            saveNotesCache();
+            renderNotesGrid();
+            detailSaveBtn.disabled = true;
+            window.BerKalaApp.showToast('Perubahan catatan disimpan offline.');
+          } else {
+            window.BerKalaApp.showToast(err.message || 'Gagal menyimpan catatan.', true);
+          }
+        } finally {
+          window.BerKalaApp.setButtonLoading(detailSaveBtn, false);
+        }
+      });
+    }
 
     const contentInput = document.getElementById('note-content-input');
     document.querySelectorAll('[data-note-tool]').forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+      });
       btn.addEventListener('click', async () => {
         if (!contentInput) return;
         const tool = btn.getAttribute('data-note-tool');

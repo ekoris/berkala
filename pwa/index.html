@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.12.14">
+  <link rel="stylesheet" href="./css/style.css?v=1.12.15">
 </head>
 <body>
   <!-- Splash Loading Awal (sebelum sesi terverifikasi) -->
@@ -1323,24 +1323,27 @@
     </div>
 
     <!-- Modal: Detail Catatan -->
-    <div id="modal-note-detail" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="note-detail-title" hidden>
+    <div id="modal-note-detail" class="modal modal-lg modal-tall" role="dialog" aria-modal="true" aria-labelledby="note-detail-title" hidden>
       <div class="modal-header">
         <h2 id="note-detail-title" class="modal-title">Detail Catatan</h2>
-        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+        <div class="modal-header-actions">
+          <button id="btn-note-detail-edit" type="button" class="btn btn-ghost btn-sm">Label &amp; Judul</button>
+          <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+        </div>
       </div>
       <div class="modal-body stack-form">
         <div id="note-detail-labels" class="note-labels" hidden></div>
-        <textarea id="note-detail-content" class="note-detail-content note-detail-textarea" readonly aria-label="Isi catatan"></textarea>
+        <textarea id="note-detail-content" class="note-detail-content note-detail-textarea" aria-label="Isi catatan"></textarea>
         <p id="note-detail-meta" class="note-detail-meta"></p>
       </div>
       <div class="modal-footer">
         <button id="btn-note-detail-copy" type="button" class="btn btn-secondary">Salin Semua</button>
-        <button id="btn-note-detail-edit" type="button" class="btn btn-primary">Ubah</button>
+        <button id="btn-note-detail-save" type="button" class="btn btn-primary" disabled>Simpan</button>
       </div>
     </div>
 
     <!-- Modal: Buat / Edit Catatan -->
-    <div id="modal-note" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="modal-note-title" hidden>
+    <div id="modal-note" class="modal modal-lg modal-tall" role="dialog" aria-modal="true" aria-labelledby="modal-note-title" hidden>
       <div class="modal-header">
         <h2 id="modal-note-title" class="modal-title">Catatan Baru</h2>
         <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
@@ -1350,7 +1353,7 @@
           <label for="note-title-input">Judul Catatan</label>
           <input id="note-title-input" type="text" placeholder="Contoh: Jadwal Imunisasi &amp; Dokter Anak">
         </div>
-        <div class="field">
+        <div class="field field-grow">
           <label for="note-content-input">Isi Catatan</label>
           <div class="note-editor-toolbar" role="toolbar" aria-label="Alat editor catatan">
             <button type="button" class="btn btn-ghost btn-xs" data-note-tool="list">• Daftar</button>
@@ -1860,16 +1863,16 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.12.14"></script>
-  <script src="./js/api.js?v=1.12.14"></script>
-  <script src="./js/auth.js?v=1.12.14"></script>
-  <script src="./js/files.js?v=1.12.14"></script>
-  <script src="./js/pdf.js?v=1.12.14"></script>
-  <script src="./js/notes.js?v=1.12.14"></script>
-  <script src="./js/bills.js?v=1.12.14"></script>
-  <script src="./js/agenda.js?v=1.12.14"></script>
-  <script src="./js/accounts.js?v=1.12.14"></script>
-  <script src="./js/family.js?v=1.12.14"></script>
-  <script src="./js/app.js?v=1.12.14"></script>
+  <script src="./config.js?v=1.12.15"></script>
+  <script src="./js/api.js?v=1.12.15"></script>
+  <script src="./js/auth.js?v=1.12.15"></script>
+  <script src="./js/files.js?v=1.12.15"></script>
+  <script src="./js/pdf.js?v=1.12.15"></script>
+  <script src="./js/notes.js?v=1.12.15"></script>
+  <script src="./js/bills.js?v=1.12.15"></script>
+  <script src="./js/agenda.js?v=1.12.15"></script>
+  <script src="./js/accounts.js?v=1.12.15"></script>
+  <script src="./js/family.js?v=1.12.15"></script>
+  <script src="./js/app.js?v=1.12.15"></script>
 </body>
 </html>
