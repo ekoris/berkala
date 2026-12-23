@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.12.17">
+  <link rel="stylesheet" href="./css/style.css?v=1.12.18">
 </head>
 <body>
   <!-- Splash Loading Awal (sebelum sesi terverifikasi) -->
@@ -326,6 +326,7 @@
             <div class="pdf-mode-tabs" role="tablist" aria-label="Mode PDF Editor">
               <button id="btn-pdf-mode-merge" type="button" class="pdf-mode-tab active" role="tab" aria-selected="true">Gabung PDF</button>
               <button id="btn-pdf-mode-compress" type="button" class="pdf-mode-tab" role="tab" aria-selected="false">Kompres PDF</button>
+              <button id="btn-pdf-mode-scan" type="button" class="pdf-mode-tab" role="tab" aria-selected="false">Scan Dokumen</button>
             </div>
 
             <div id="pdf-merge-panel" class="pdf-tool-container">
@@ -451,6 +452,89 @@
                 <div class="settings-form-actions">
                   <button id="btn-pdf-compress-run" type="button" class="btn btn-primary" disabled>Kompres &amp; Unduh PDF</button>
                   <button id="btn-pdf-compress-overwrite" type="button" class="btn btn-secondary" hidden disabled>Simpan Timpa Asli (Drive)</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="pdf-scan-panel" class="pdf-tool-container" hidden>
+              <div class="card pdf-tool-card">
+                <div class="section-heading-row">
+                  <div>
+                    <h2 class="section-heading">Scan Dokumen</h2>
+                    <p class="muted-note">Foto dokumen langsung dari kamera atau pilih dari galeri, potong sudut perspektif, perjelas tulisan, lalu simpan sebagai PDF.</p>
+                  </div>
+                  <span id="pdf-scan-count" class="file-tag-group-count">0 halaman</span>
+                </div>
+
+                <div class="pdf-tool-source-actions">
+                  <button id="btn-pdf-scan-camera" type="button" class="btn btn-primary">Buka Kamera</button>
+                  <label class="btn btn-secondary pdf-scan-file-btn" for="pdf-scan-capture-input">
+                    <input id="pdf-scan-capture-input" type="file" accept="image/*" capture="environment" hidden>
+                    <span>Foto Kamera HP</span>
+                  </label>
+                  <label class="btn btn-secondary pdf-scan-file-btn" for="pdf-scan-gallery-input">
+                    <input id="pdf-scan-gallery-input" type="file" accept="image/*" multiple hidden>
+                    <span>Pilih dari Galeri</span>
+                  </label>
+                  <button id="btn-pdf-scan-clear" type="button" class="btn btn-secondary" disabled>Bersihkan</button>
+                </div>
+
+                <div id="pdf-scan-camera-box" class="pdf-scan-camera-box" hidden>
+                  <div class="pdf-scan-camera-stage">
+                    <video id="pdf-scan-video" autoplay playsinline muted></video>
+                    <div class="pdf-scan-camera-guide" aria-hidden="true"></div>
+                  </div>
+                  <div class="pdf-scan-camera-controls">
+                    <button id="btn-pdf-scan-switch-cam" type="button" class="btn btn-secondary btn-sm">Ganti Kamera</button>
+                    <button id="btn-pdf-scan-snap" type="button" class="btn btn-primary">Jepret Dokumen</button>
+                    <button id="btn-pdf-scan-close-cam" type="button" class="btn btn-secondary btn-sm">Tutup</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card pdf-tool-card">
+                <h3 class="section-heading">Halaman Hasil Scan</h3>
+                <p id="pdf-scan-empty" class="muted-note">Belum ada halaman scan. Gunakan kamera atau pilih foto dokumen di atas.</p>
+                <div id="pdf-scan-list" class="pdf-scan-grid" hidden></div>
+              </div>
+
+              <div class="card pdf-tool-card">
+                <h3 class="section-heading">Pengaturan &amp; Simpan PDF</h3>
+                <div class="pdf-settings-grid">
+                  <div class="field">
+                    <label for="pdf-scan-name">Nama File PDF</label>
+                    <input id="pdf-scan-name" type="text" value="scan-dokumen.pdf" placeholder="Contoh: scan-ktp-kk.pdf">
+                  </div>
+                  <div class="field">
+                    <label for="pdf-scan-layout">Ukuran Halaman</label>
+                    <select id="pdf-scan-layout">
+                      <option value="a4" selected>A4 (otomatis portrait / landscape)</option>
+                      <option value="fit">Ikuti ukuran hasil scan</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="pdf-scan-quality">Kualitas Gambar</label>
+                    <select id="pdf-scan-quality">
+                      <option value="0.9">Tinggi (90% — tajam)</option>
+                      <option value="0.75" selected>Sedang (75% — seimbang)</option>
+                      <option value="0.55">Ringan (55% — hemat ukuran)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="pdf-scan-target-size">Target Maks Ukuran PDF</label>
+                    <select id="pdf-scan-target-size">
+                      <option value="0" selected>Tidak dibatasi</option>
+                      <option value="512000">Maks 500 KB</option>
+                      <option value="1048576">Maks 1 MB</option>
+                      <option value="2097152">Maks 2 MB</option>
+                      <option value="5242880">Maks 5 MB</option>
+                    </select>
+                  </div>
+                </div>
+                <p id="pdf-scan-progress" class="muted-note" hidden></p>
+                <div class="settings-form-actions">
+                  <button id="btn-pdf-scan-generate" type="button" class="btn btn-primary" disabled>Buat &amp; Unduh PDF</button>
+                  <button id="btn-pdf-scan-to-merge" type="button" class="btn btn-secondary" disabled>Kirim ke Gabung PDF</button>
                 </div>
               </div>
             </div>
@@ -1171,6 +1255,38 @@
       </div>
     </div>
 
+    <!-- Modal: Edit Hasil Scan Dokumen -->
+    <div id="modal-pdf-scan-edit" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="modal-pdf-scan-edit-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-pdf-scan-edit-title" class="modal-title">Edit Hasil Scan</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <div class="modal-body stack-form">
+        <div class="pdf-scan-edit-stage">
+          <canvas id="pdf-scan-edit-canvas" class="pdf-scan-edit-canvas"></canvas>
+        </div>
+        <div class="pdf-scan-edit-tools">
+          <button id="btn-scan-view-crop" type="button" class="btn btn-secondary btn-sm active">Atur Sudut</button>
+          <button id="btn-scan-view-preview" type="button" class="btn btn-secondary btn-sm">Pratinjau Hasil</button>
+          <button id="btn-scan-rotate-left" type="button" class="btn btn-secondary btn-sm" title="Putar 90° ke kiri">↺ 90°</button>
+          <button id="btn-scan-rotate-right" type="button" class="btn btn-secondary btn-sm" title="Putar 90° ke kanan">↻ 90°</button>
+          <button id="btn-scan-auto-corners" type="button" class="btn btn-secondary btn-sm">Deteksi Sudut</button>
+          <button id="btn-scan-reset-corners" type="button" class="btn btn-secondary btn-sm">Penuh</button>
+        </div>
+        <div class="pdf-scan-filter-bar" role="group" aria-label="Filter hasil scan">
+          <button type="button" class="pdf-scan-filter-btn active" data-scan-filter="document">Dokumen</button>
+          <button type="button" class="pdf-scan-filter-btn" data-scan-filter="bw">Hitam Putih</button>
+          <button type="button" class="pdf-scan-filter-btn" data-scan-filter="grayscale">Skala Abu</button>
+          <button type="button" class="pdf-scan-filter-btn" data-scan-filter="original">Asli</button>
+        </div>
+        <p id="pdf-scan-edit-hint" class="muted-note">Seret 4 titik sudut ke tepi kertas dokumen, lalu pilih filter yang diinginkan.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+        <button id="btn-pdf-scan-edit-apply" type="button" class="btn btn-primary">Simpan Halaman</button>
+      </div>
+    </div>
+
     <!-- Modal: Gabung Berkas ke PDF -->
     <div id="modal-export-pdf" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-export-pdf-title" hidden>
       <div class="modal-header">
@@ -1758,7 +1874,7 @@
           </svg>
           <div class="more-menu-text">
             <span class="more-menu-label">PDF Editor</span>
-            <span class="more-menu-desc">Gabung dan kompres file PDF</span>
+            <span class="more-menu-desc">Gabung, kompres, dan scan dokumen PDF</span>
           </div>
         </button>
         <button type="button" class="more-menu-item" data-tab="family">
@@ -1865,16 +1981,16 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.12.17"></script>
-  <script src="./js/api.js?v=1.12.17"></script>
-  <script src="./js/auth.js?v=1.12.17"></script>
-  <script src="./js/files.js?v=1.12.17"></script>
-  <script src="./js/pdf.js?v=1.12.17"></script>
-  <script src="./js/notes.js?v=1.12.17"></script>
-  <script src="./js/bills.js?v=1.12.17"></script>
-  <script src="./js/agenda.js?v=1.12.17"></script>
-  <script src="./js/accounts.js?v=1.12.17"></script>
-  <script src="./js/family.js?v=1.12.17"></script>
-  <script src="./js/app.js?v=1.12.17"></script>
+  <script src="./config.js?v=1.12.18"></script>
+  <script src="./js/api.js?v=1.12.18"></script>
+  <script src="./js/auth.js?v=1.12.18"></script>
+  <script src="./js/files.js?v=1.12.18"></script>
+  <script src="./js/pdf.js?v=1.12.18"></script>
+  <script src="./js/notes.js?v=1.12.18"></script>
+  <script src="./js/bills.js?v=1.12.18"></script>
+  <script src="./js/agenda.js?v=1.12.18"></script>
+  <script src="./js/accounts.js?v=1.12.18"></script>
+  <script src="./js/family.js?v=1.12.18"></script>
+  <script src="./js/app.js?v=1.12.18"></script>
 </body>
 </html>

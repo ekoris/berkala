@@ -215,6 +215,10 @@
       closeModal(true);
     }
 
+    if (targetTab !== 'pdf' && window.BerKalaPdf && typeof window.BerKalaPdf.stopScanCamera === 'function') {
+      window.BerKalaPdf.stopScanCamera();
+    }
+
     document.querySelectorAll('.tab-view').forEach((sec) => {
       sec.hidden = sec.id !== 'view-' + targetTab;
     });
