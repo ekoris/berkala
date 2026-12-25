@@ -18,7 +18,7 @@ function doGet() {
   return jsonResponse_({
     ok: true,
     app: 'BerKala',
-    version: '1.10.0',
+    version: '1.11.0',
     configured: configured
   });
 }
@@ -239,6 +239,26 @@ function doPost(e) {
         break;
       case 'createFamilyCalendar':
         data = createFamilyCalendar(payload.name || '');
+        break;
+
+      // Perawatan Berkala
+      case 'listMaintenance':
+        data = listMaintenance(payload);
+        break;
+      case 'createMaintenanceItem':
+        data = createMaintenanceItem(payload, user.name);
+        break;
+      case 'updateMaintenanceItem':
+        data = updateMaintenanceItem(payload.id, payload, user.name);
+        break;
+      case 'deleteMaintenanceItem':
+        data = deleteMaintenanceItem(payload.id);
+        break;
+      case 'logMaintenanceDone':
+        data = logMaintenanceDone(payload, user.name);
+        break;
+      case 'deleteMaintenanceLog':
+        data = deleteMaintenanceLog(payload.id);
         break;
 
       default:

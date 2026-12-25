@@ -14,6 +14,7 @@
   let notesLoadedOnce = false;
   let billsLoadedOnce = false;
   let agendaLoadedOnce = false;
+  let maintenanceLoadedOnce = false;
   let familyLoadedOnce = false;
   let reminderLoadedOnce = false;
 
@@ -23,6 +24,7 @@
     notes: 'Catatan Keluarga',
     bills: 'Tagihan Bulanan',
     agenda: 'Agenda Keluarga',
+    maintenance: 'Perawatan Berkala',
     accounts: 'Brankas Akun',
     family: 'Manajemen Keluarga',
     settings: 'Pengaturan'
@@ -34,6 +36,7 @@
     notes: '/catatan',
     bills: '/tagihan',
     agenda: '/agenda',
+    maintenance: '/perawatan',
     accounts: '/akun',
     family: '/keluarga',
     settings: '/pengaturan'
@@ -51,6 +54,9 @@
     '/bills': 'bills',
     '/agenda': 'agenda',
     '/kalender': 'agenda',
+    '/perawatan': 'maintenance',
+    '/maintenance': 'maintenance',
+    '/servis': 'maintenance',
     '/akun': 'accounts',
     '/brankas': 'accounts',
     '/accounts': 'accounts',
@@ -204,7 +210,7 @@
   }
 
   /* ---- Tabs ---- */
-  const SECONDARY_TABS = new Set(['accounts', 'pdf', 'family', 'settings']);
+  const SECONDARY_TABS = new Set(['maintenance', 'accounts', 'pdf', 'family', 'settings']);
 
   function switchTab(tabName, options) {
     const opts = options || {};
@@ -278,6 +284,11 @@
     if (targetTab === 'agenda' && !agendaLoadedOnce) {
       agendaLoadedOnce = true;
       window.BerKalaAgenda.loadInitial();
+    }
+
+    if (targetTab === 'maintenance' && !maintenanceLoadedOnce && window.BerKalaMaintenance) {
+      maintenanceLoadedOnce = true;
+      window.BerKalaMaintenance.loadInitial();
     }
 
     if (targetTab === 'accounts' && window.BerKalaAccounts) {
@@ -441,6 +452,7 @@
       notesLoadedOnce = false;
       billsLoadedOnce = false;
       agendaLoadedOnce = false;
+      maintenanceLoadedOnce = false;
       familyLoadedOnce = false;
       reminderLoadedOnce = false;
       if (window.BerKalaAccounts) window.BerKalaAccounts.lock();
@@ -451,6 +463,7 @@
       notesLoadedOnce = false;
       billsLoadedOnce = false;
       agendaLoadedOnce = false;
+      maintenanceLoadedOnce = false;
       familyLoadedOnce = false;
       reminderLoadedOnce = false;
       if (window.BerKalaAccounts) window.BerKalaAccounts.lock();
@@ -883,6 +896,8 @@
         return window.BerKalaBills.loadInitial();
       case 'agenda':
         return window.BerKalaAgenda.loadInitial({ skipCache: true });
+      case 'maintenance':
+        return window.BerKalaMaintenance ? window.BerKalaMaintenance.loadInitial({ skipCache: true }) : Promise.resolve();
       case 'family':
         return window.BerKalaFamily.loadInitial();
       case 'settings':
@@ -1049,6 +1064,9 @@
     window.BerKalaNotes.bindEvents();
     window.BerKalaBills.bindEvents();
     window.BerKalaAgenda.bindEvents();
+    if (window.BerKalaMaintenance) {
+      window.BerKalaMaintenance.bindEvents();
+    }
     if (window.BerKalaAccounts) {
       window.BerKalaAccounts.bindEvents();
     }
@@ -1099,6 +1117,7 @@
       daysBefore: daysRaw.split(',').map((d) => Number(d.trim())),
       includeOverdue: document.getElementById('reminder-include-overdue').checked,
       includeMonthlyStart: document.getElementById('reminder-include-monthly-start').checked,
+      includeMaintenance: document.getElementById('reminder-include-maintenance').checked,
       waBaseUrl: document.getElementById('reminder-wa-url').value.trim()
     };
   }
@@ -1124,6 +1143,8 @@
       cfg.includeOverdue !== false;
     document.getElementById('reminder-include-monthly-start').checked =
       cfg.includeMonthlyStart !== false;
+    document.getElementById('reminder-include-maintenance').checked =
+      cfg.includeMaintenance !== false;
     document.getElementById('reminder-wa-url').value =
       cfg.waBaseUrl || 'https://service-wa.lingkara.my.id';
     syncReminderTargetUi();

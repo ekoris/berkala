@@ -4821,3 +4821,210 @@ textarea {
   color: #fff;
   border-color: var(--primary);
 }
+
+/* ---- Perawatan Berkala (Maintenance) ---- */
+.maintenance-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.maintenance-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.maintenance-card:hover {
+  border-color: var(--primary);
+}
+
+.maintenance-card.is-overdue {
+  border-left: 4px solid var(--danger);
+}
+
+.maintenance-card.is-due-soon {
+  border-left: 4px solid var(--accent);
+}
+
+.maintenance-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.maintenance-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.maintenance-status-badge,
+.maintenance-cat-badge,
+.maintenance-asset-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.maintenance-status-badge.is-overdue {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.maintenance-status-badge.is-due-soon {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.maintenance-status-badge.is-ok {
+  background: rgba(30, 77, 59, 0.12);
+  color: var(--primary);
+}
+
+.maintenance-status-badge.is-unscheduled {
+  background: var(--surface-alt);
+  color: var(--muted);
+}
+
+.maintenance-cat-badge {
+  background: var(--surface-alt);
+  color: var(--muted);
+}
+
+.maintenance-asset-badge {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--ink);
+}
+
+.maintenance-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.maintenance-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.maintenance-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.maintenance-meta-label {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.maintenance-meta-value {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.maintenance-meta-sub {
+  font-size: 0.74rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.maintenance-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.maintenance-card-actions .btn {
+  flex: 1 1 0;
+  min-height: 36px;
+  font-size: 0.84rem;
+}
+
+.maintenance-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.maintenance-history-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--surface-alt);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.maintenance-history-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.maintenance-history-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+}
+
+.maintenance-history-chip {
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.maintenance-history-cost {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.maintenance-history-sub {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+  word-break: break-word;
+}
+
+@media (max-width: 480px) {
+  .maintenance-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

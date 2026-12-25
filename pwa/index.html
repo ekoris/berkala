@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/style.css?v=1.12.18">
+  <link rel="stylesheet" href="./css/style.css?v=1.12.20">
 </head>
 <body>
   <!-- Splash Loading Awal (sebelum sesi terverifikasi) -->
@@ -124,6 +124,12 @@
             <line x1="3" y1="10" x2="21" y2="10"/>
           </svg>
           <span>Agenda</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="maintenance">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+          </svg>
+          <span>Perawatan</span>
         </button>
         <button type="button" class="nav-item" data-tab="accounts">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -788,6 +794,64 @@
           <div id="agenda-list" class="agenda-list" hidden></div>
         </section>
 
+        <!-- TAB: PERAWATAN BERKALA (GOOGLE SHEETS) -->
+        <section id="view-maintenance" class="tab-view" hidden>
+          <div class="toolbar">
+            <div class="search-box">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input id="maintenance-search-input" type="search" placeholder="Cari perawatan, kendaraan, AC, atau bengkel..." aria-label="Cari perawatan berkala">
+              <button id="maintenance-search-clear" type="button" class="search-clear" aria-label="Hapus pencarian perawatan" hidden>Batal</button>
+            </div>
+            <div class="toolbar-actions">
+              <button id="btn-new-maintenance" type="button" class="btn btn-primary">+ Perawatan</button>
+            </div>
+          </div>
+
+          <!-- Ringkasan Perawatan Berkala -->
+          <div id="maintenance-summary-card" class="bills-summary-card" hidden>
+            <div class="bills-metrics">
+              <div class="bills-metric">
+                <span class="bills-metric-label">Perlu Perhatian</span>
+                <strong id="maintenance-stat-attention" class="bills-metric-value metric-unpaid">0 Item</strong>
+              </div>
+              <div class="bills-metric">
+                <span class="bills-metric-label">Terjadwal Aman</span>
+                <strong id="maintenance-stat-ok" class="bills-metric-value metric-paid">0 Item</strong>
+              </div>
+              <div class="bills-metric">
+                <span class="bills-metric-label">Total Biaya</span>
+                <strong id="maintenance-stat-cost" class="bills-metric-value">Rp 0</strong>
+              </div>
+            </div>
+            <div class="bills-sub-summary">
+              <span>Total item: <strong id="maintenance-stat-items">0</strong></span>
+              <span>Total riwayat: <strong id="maintenance-stat-logs">0 kali</strong></span>
+            </div>
+          </div>
+
+          <div id="maintenance-category-bar" class="label-filter-bar" role="tablist" aria-label="Filter kategori perawatan"></div>
+          <div id="maintenance-status-bar" class="label-filter-bar" role="tablist" aria-label="Filter status perawatan"></div>
+
+          <!-- State Loading / Error / Empty -->
+          <div id="maintenance-loading" class="state-box" hidden>
+            <div class="spinner" aria-hidden="true"></div>
+            <p>Memuat daftar perawatan berkala...</p>
+          </div>
+          <div id="maintenance-error" class="state-box state-error" hidden>
+            <p id="maintenance-error-msg">Gagal memuat daftar perawatan.</p>
+            <button id="btn-maintenance-retry" type="button" class="btn btn-secondary">Coba Lagi</button>
+          </div>
+          <div id="maintenance-empty" class="state-box" hidden>
+            <p id="maintenance-empty-msg">Belum ada catatan perawatan berkala. Mulai catat ganti oli, servis kendaraan, atau cuci AC keluarga Anda.</p>
+            <button id="btn-empty-maintenance" type="button" class="btn btn-primary">+ Tambah Perawatan</button>
+          </div>
+
+          <div id="maintenance-list" class="maintenance-list" hidden></div>
+        </section>
+
         <!-- TAB: BRANKAS AKUN -->
         <section id="view-accounts" class="tab-view" hidden>
           <div id="accounts-lock-gate" class="vault-lock-card">
@@ -1021,6 +1085,10 @@
                 <label class="checkbox-row">
                   <input id="reminder-include-monthly-start" type="checkbox" checked>
                   <span>Kirim rekap awal bulan setiap tanggal 1</span>
+                </label>
+                <label class="checkbox-row">
+                  <input id="reminder-include-maintenance" type="checkbox" checked>
+                  <span>Sertakan pengingat Perawatan Berkala (H-7, H-3, H-1, Hari-H, &amp; terlewat)</span>
                 </label>
                 <div class="field">
                   <label for="reminder-wa-url">URL WhatsApp Gateway</label>
@@ -1855,6 +1923,15 @@
         <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
       </div>
       <div class="modal-body more-menu-body">
+        <button type="button" class="more-menu-item" data-tab="maintenance">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+          </svg>
+          <div class="more-menu-text">
+            <span class="more-menu-label">Perawatan</span>
+            <span class="more-menu-desc">Catat servis, ganti oli &amp; perawatan rutin</span>
+          </div>
+        </button>
         <button type="button" class="more-menu-item" data-tab="accounts">
           <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
@@ -1962,6 +2039,182 @@
       </form>
     </div>
 
+    <!-- Modal: Buat / Edit Item Perawatan Berkala -->
+    <div id="modal-maintenance-item" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="modal-maintenance-item-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-maintenance-item-title" class="modal-title">Tambah Perawatan Berkala</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <form id="form-maintenance-item" class="modal-body stack-form">
+        <div class="field-row-2">
+          <div class="field">
+            <label for="maint-name">Nama Perawatan</label>
+            <input id="maint-name" type="text" required placeholder="Contoh: Ganti Oli Mesin, Cuci AC">
+          </div>
+          <div class="field">
+            <label for="maint-asset">Aset / Objek (opsional)</label>
+            <input id="maint-asset" type="text" placeholder="Contoh: Vario 160, Avanza, AC Kamar">
+          </div>
+        </div>
+        <div class="field">
+          <label for="maint-category">Kategori</label>
+          <select id="maint-category">
+            <option value="Kendaraan">Kendaraan</option>
+            <option value="Rumah &amp; AC">Rumah &amp; AC</option>
+            <option value="Elektronik">Elektronik</option>
+            <option value="Kesehatan">Kesehatan</option>
+            <option value="Lainnya">Lainnya</option>
+          </select>
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="maint-interval-value">Siklus Waktu (opsional)</label>
+            <input id="maint-interval-value" type="number" min="0" max="3650" placeholder="Contoh: 3">
+          </div>
+          <div class="field">
+            <label for="maint-interval-unit">Satuan Waktu</label>
+            <select id="maint-interval-unit">
+              <option value="months" selected>Bulan</option>
+              <option value="days">Hari</option>
+              <option value="weeks">Minggu</option>
+              <option value="years">Tahun</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="maint-meter-interval">Siklus Kilometer / Meter (opsional)</label>
+            <input id="maint-meter-interval" type="number" min="0" placeholder="Contoh: 2000 atau 5000">
+          </div>
+          <div class="field">
+            <label for="maint-meter-unit">Satuan Meter</label>
+            <input id="maint-meter-unit" type="text" value="km" placeholder="km, jam, siklus">
+          </div>
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="maint-last-done-date">Terakhir Dilakukan (opsional)</label>
+            <input id="maint-last-done-date" type="date">
+          </div>
+          <div class="field">
+            <label for="maint-last-meter">Meter Terakhir (opsional)</label>
+            <input id="maint-last-meter" type="number" min="0" placeholder="Contoh: 18500">
+          </div>
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="maint-next-due-date">Jadwal Berikutnya (opsional, otomatis)</label>
+            <input id="maint-next-due-date" type="date">
+          </div>
+          <div class="field">
+            <label for="maint-last-cost">Biaya Terakhir (Rp)</label>
+            <div class="money-input-wrap">
+              <span class="money-prefix">Rp</span>
+              <input id="maint-last-cost" type="text" inputmode="numeric" autocomplete="off" data-money-input placeholder="Contoh: 150.000">
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label for="maint-vendor">Bengkel / Teknisi / Lokasi (opsional)</label>
+          <input id="maint-vendor" type="text" placeholder="Contoh: AHASS, Bengkel Pak Budi, Teknisi AC">
+        </div>
+        <div class="field">
+          <label for="maint-notes">Catatan / Spesifikasi (opsional)</label>
+          <textarea id="maint-notes" rows="2" placeholder="Contoh: Oli SPX2 0.8L, ukuran filter, dll..."></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+          <button id="btn-submit-maintenance-item" type="submit" class="btn btn-primary">Simpan Perawatan</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Modal: Catat Selesai Perawatan -->
+    <div id="modal-maintenance-log" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-maintenance-log-title" hidden>
+      <div class="modal-header">
+        <h2 id="modal-maintenance-log-title" class="modal-title">Catat Perawatan Selesai</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <form id="form-maintenance-log" class="modal-body stack-form">
+        <p id="maint-log-item-summary" class="muted-note"></p>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="maint-log-date">Tanggal Dikerjakan</label>
+            <input id="maint-log-date" type="date" required>
+          </div>
+          <div class="field">
+            <label for="maint-log-meter">Kilometer / Meter Saat Ini (opsional)</label>
+            <input id="maint-log-meter" type="number" min="0" placeholder="Contoh: 20500">
+          </div>
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="maint-log-cost">Biaya (Rp)</label>
+            <div class="money-input-wrap">
+              <span class="money-prefix">Rp</span>
+              <input id="maint-log-cost" type="text" inputmode="numeric" autocomplete="off" data-money-input placeholder="0">
+            </div>
+          </div>
+          <div class="field">
+            <label for="maint-log-vendor">Bengkel / Teknisi (opsional)</label>
+            <input id="maint-log-vendor" type="text" placeholder="Nama bengkel atau teknisi">
+          </div>
+        </div>
+        <div class="field">
+          <label for="maint-log-notes">Catatan Pengerjaan (opsional)</label>
+          <textarea id="maint-log-notes" rows="2" placeholder="Apa saja yang diganti atau dicek..."></textarea>
+        </div>
+        <p id="maint-log-next-preview" class="muted-note" hidden></p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+          <button id="btn-submit-maintenance-log" type="submit" class="btn btn-primary">Simpan Riwayat</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Modal: Detail & Riwayat Perawatan -->
+    <div id="modal-maintenance-detail" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="maint-detail-title" hidden>
+      <div class="modal-header">
+        <h2 id="maint-detail-title" class="modal-title">Detail Perawatan</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Tutup">Tutup</button>
+      </div>
+      <div class="modal-body stack-form">
+        <div id="maint-detail-badges" class="agenda-detail-badges"></div>
+        <div class="agenda-detail-grid">
+          <div class="agenda-detail-item">
+            <span class="agenda-detail-label">Terakhir Dilakukan</span>
+            <strong id="maint-detail-last">-</strong>
+          </div>
+          <div class="agenda-detail-item">
+            <span class="agenda-detail-label">Jadwal Berikutnya</span>
+            <strong id="maint-detail-next">-</strong>
+          </div>
+          <div class="agenda-detail-item">
+            <span class="agenda-detail-label">Siklus Rutin</span>
+            <strong id="maint-detail-cycle">-</strong>
+          </div>
+          <div class="agenda-detail-item">
+            <span class="agenda-detail-label">Total Biaya Riwayat</span>
+            <strong id="maint-detail-total-cost">Rp 0</strong>
+          </div>
+        </div>
+        <div id="maint-detail-notes-wrap" class="field" hidden>
+          <span class="agenda-detail-label">Catatan / Spesifikasi</span>
+          <div id="maint-detail-notes" class="note-detail-content"></div>
+        </div>
+        <div class="field">
+          <span class="agenda-detail-label">Riwayat Perawatan</span>
+          <p id="maint-detail-history-empty" class="muted-note" hidden>Belum ada riwayat pengerjaan tercatat.</p>
+          <div id="maint-detail-history-list" class="maintenance-history-list" hidden></div>
+        </div>
+      </div>
+      <div class="modal-footer agenda-detail-actions">
+        <button id="btn-maint-detail-log" type="button" class="btn btn-primary">Catat Selesai</button>
+        <button id="btn-maint-detail-edit" type="button" class="btn btn-secondary">Ubah</button>
+        <button id="btn-maint-detail-delete" type="button" class="btn btn-danger">Hapus</button>
+      </div>
+    </div>
+
     <!-- Modal: Konfirmasi Hapus -->
     <div id="modal-confirm" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title" hidden>
       <div class="modal-header">
@@ -1981,16 +2234,17 @@
   <!-- Toast Notifikasi -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./config.js?v=1.12.18"></script>
-  <script src="./js/api.js?v=1.12.18"></script>
-  <script src="./js/auth.js?v=1.12.18"></script>
-  <script src="./js/files.js?v=1.12.18"></script>
-  <script src="./js/pdf.js?v=1.12.18"></script>
-  <script src="./js/notes.js?v=1.12.18"></script>
-  <script src="./js/bills.js?v=1.12.18"></script>
-  <script src="./js/agenda.js?v=1.12.18"></script>
-  <script src="./js/accounts.js?v=1.12.18"></script>
-  <script src="./js/family.js?v=1.12.18"></script>
-  <script src="./js/app.js?v=1.12.18"></script>
+  <script src="./config.js?v=1.12.20"></script>
+  <script src="./js/api.js?v=1.12.20"></script>
+  <script src="./js/auth.js?v=1.12.20"></script>
+  <script src="./js/files.js?v=1.12.20"></script>
+  <script src="./js/pdf.js?v=1.12.20"></script>
+  <script src="./js/notes.js?v=1.12.20"></script>
+  <script src="./js/bills.js?v=1.12.20"></script>
+  <script src="./js/agenda.js?v=1.12.20"></script>
+  <script src="./js/maintenance.js?v=1.12.20"></script>
+  <script src="./js/accounts.js?v=1.12.20"></script>
+  <script src="./js/family.js?v=1.12.20"></script>
+  <script src="./js/app.js?v=1.12.20"></script>
 </body>
 </html>

@@ -19,6 +19,7 @@ function getDefaultReminderConfig_() {
     daysBefore: [0],
     includeOverdue: true,
     includeMonthlyStart: true,
+    includeMaintenance: true,
     lastSentDate: '',
     lastResult: ''
   };
@@ -50,6 +51,8 @@ function readReminderConfig_() {
         parsed.includeOverdue === undefined ? true : Boolean(parsed.includeOverdue),
       includeMonthlyStart:
         parsed.includeMonthlyStart === undefined ? true : Boolean(parsed.includeMonthlyStart),
+      includeMaintenance:
+        parsed.includeMaintenance === undefined ? true : Boolean(parsed.includeMaintenance),
       lastSentDate: String(parsed.lastSentDate || ''),
       lastResult: String(parsed.lastResult || '')
     };
@@ -509,6 +512,107 @@ function buildBillReminderMessage_(cfg, isTest) {
   return buildBillReminderMessages_(cfg, isTest).join('\n\n---\n\n');
 }
 
+function diffDaysYmdServer_(fromYmd, toYmd) {
+  var aMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fromYmd || '').trim());
+  var bMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(toYmd || '').trim());
+  if (!aMatch || !bMatch) {
+    return 0;
+  }
+  var aMs = Date.UTC(
+    parseInt(aMatch[1], 10),
+    parseInt(aMatch[2], 10) - 1,
+    parseInt(aMatch[3], 10)
+  );
+  var bMs = Date.UTC(
+    parseInt(bMatch[1], 10),
+    parseInt(bMatch[2], 10) - 1,
+    parseInt(bMatch[3], 10)
+  );
+  return Math.round((bMs - aMs) / 86400000);
+}
+
+function buildMaintenanceReminderMessage_(cfg, isTest) {
+  var data = listMaintenance({});
+  var items = data && Array.isArray(data.items) ? data.items : [];
+  var todayStr = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
+  var alerts = [];
+
+  items.forEach(function (item) {
+    if (!item.nextDueDate) {
+      return;
+    }
+    var diff = diffDaysYmdServer_(todayStr, item.nextDueDate);
+    if (diff < 0 && cfg.includeOverdue) {
+      alerts.push({
+        item: item,
+        diff: diff,
+        tag: 'Terlewat ' + Math.abs(diff) + ' hari'
+      });
+    } else if (diff === 0) {
+      alerts.push({
+        item: item,
+        diff: diff,
+        tag: 'Hari ini'
+      });
+    } else if (diff === 1 || diff === 3 || diff === 7) {
+      alerts.push({
+        item: item,
+        diff: diff,
+        tag: 'H-' + diff + ', ' + item.nextDueDate
+      });
+    }
+  });
+
+  if (alerts.length === 0 && !isTest) {
+    return '';
+  }
+
+  alerts.sort(function (a, b) {
+    if (a.diff !== b.diff) {
+      return a.diff - b.diff;
+    }
+    return String(a.item.name).localeCompare(String(b.item.name));
+  });
+
+  var lines = [];
+  lines.push(isTest ? '*[TES] Pengingat Perawatan Berkala*' : '*Pengingat Perawatan Berkala*');
+  lines.push('Tanggal: ' + todayStr);
+  lines.push('');
+
+  if (alerts.length === 0) {
+    lines.push(
+      'Tidak ada perawatan yang mendekati atau melewati jadwal saat ini (Total ' +
+        items.length +
+        ' item tercatat).'
+    );
+  } else {
+    alerts.forEach(function (entry, idx) {
+      var item = entry.item;
+      var assetSuffix = item.assetName ? ' (' + item.assetName + ')' : '';
+      var meterSuffix =
+        item.nextMeter !== '' && item.nextMeter !== null && item.nextMeter !== undefined
+          ? ' | Target ' + item.nextMeter + ' ' + (item.meterUnit || 'km')
+          : '';
+      lines.push(
+        idx +
+          1 +
+          '. *' +
+          item.name +
+          '*' +
+          assetSuffix +
+          ' — _' +
+          entry.tag +
+          '_' +
+          meterSuffix
+      );
+    });
+  }
+
+  lines.push('');
+  lines.push('Cek & catat di: https://ekoris.github.io/berkala/#/perawatan');
+  return lines.join('\n');
+}
+
 /**
  * Jalankan fungsi ini 1x secara manual di Editor Google Apps Script
  * untuk menyetujui izin UrlFetchApp dan ScriptApp Triggers.
@@ -582,6 +686,10 @@ function saveReminderConfig(payload) {
       p.includeMonthlyStart === undefined
         ? existing.includeMonthlyStart
         : Boolean(p.includeMonthlyStart),
+    includeMaintenance:
+      p.includeMaintenance === undefined
+        ? existing.includeMaintenance
+        : Boolean(p.includeMaintenance),
     lastSentDate: existing.lastSentDate,
     lastResult: existing.lastResult
   };
@@ -634,14 +742,28 @@ function testBillReminder(payload) {
     includeOverdue:
       p.includeOverdue === undefined ? cfg.includeOverdue : Boolean(p.includeOverdue),
     includeMonthlyStart:
-      p.includeMonthlyStart === undefined ? cfg.includeMonthlyStart : Boolean(p.includeMonthlyStart)
+      p.includeMonthlyStart === undefined ? cfg.includeMonthlyStart : Boolean(p.includeMonthlyStart),
+    includeMaintenance:
+      p.includeMaintenance === undefined ? cfg.includeMaintenance : Boolean(p.includeMaintenance)
   };
 
   var currentPeriod = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM');
   var isMonthlyMode = p.mode === 'monthly_start';
-  var messages = isMonthlyMode
-    ? buildMonthlyBroadcastMessages_(currentPeriod, true)
-    : buildBillReminderMessages_(effectiveCfg, true);
+  var isMaintenanceMode = p.mode === 'maintenance';
+  var messages;
+  if (isMaintenanceMode) {
+    messages = [buildMaintenanceReminderMessage_(effectiveCfg, true)];
+  } else if (isMonthlyMode) {
+    messages = buildMonthlyBroadcastMessages_(currentPeriod, true);
+  } else {
+    messages = buildBillReminderMessages_(effectiveCfg, true);
+    if (effectiveCfg.includeMaintenance) {
+      var maintTestMsg = buildMaintenanceReminderMessage_(effectiveCfg, true);
+      if (maintTestMsg) {
+        messages.push(maintTestMsg);
+      }
+    }
+  }
   var sentCount = sendWaMessagesWithDelay_(
     effectiveCfg.waBaseUrl,
     effectiveCfg.targetType,
@@ -681,9 +803,15 @@ function runDailyBillReminder() {
 
   try {
     var messages = buildBillReminderMessages_(cfg, false);
+    if (cfg.includeMaintenance) {
+      var maintMsg = buildMaintenanceReminderMessage_(cfg, false);
+      if (maintMsg) {
+        messages.push(maintMsg);
+      }
+    }
     if (!messages || messages.length === 0) {
       cfg.lastSentDate = todayStr;
-      cfg.lastResult = todayStr + ': Tidak ada tagihan yang perlu diingatkan.';
+      cfg.lastResult = todayStr + ': Tidak ada tagihan atau perawatan yang perlu diingatkan.';
       writeReminderConfig_(cfg);
       return;
     }

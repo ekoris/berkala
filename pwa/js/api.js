@@ -237,6 +237,9 @@
       if (payload.billId && idMap[payload.billId]) {
         payload.billId = idMap[payload.billId];
       }
+      if (payload.itemId && idMap[payload.itemId]) {
+        payload.itemId = idMap[payload.itemId];
+      }
 
       try {
         const res = await callApi(entry.action, payload);
@@ -248,6 +251,8 @@
             idMap[entry.tempId] = res.id;
           } else if (entry.action === 'createAgenda' && res && res.agenda && res.agenda.id) {
             idMap[entry.tempId] = res.agenda.id;
+          } else if (entry.action === 'createMaintenanceItem' && res && res.item && res.item.id) {
+            idMap[entry.tempId] = res.item.id;
           }
         }
       } catch (err) {
